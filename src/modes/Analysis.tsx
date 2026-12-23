@@ -112,8 +112,8 @@ function EvalGraph({ a, p, onSeek }: { a: GameAnalysis; p: number; onSeek: (p: n
       onClick={seek}
       onMouseMove={(e) => e.buttons === 1 && seek(e)}
     >
-      <rect width={W} height={H} fill="#1f1d1b" />
-      <polygon points={`0,${H} ${pts} ${W},${H}`} fill="#e8e6e3" />
+      <rect width={W} height={H} fill="#0e1f17" />
+      <polygon points={`0,${H} ${pts} ${W},${H}`} fill="#f1ece0" />
       <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke="#00000055" strokeWidth="0.75" />
       {a.judged.map((jd, i) =>
         DOTS.includes(jd.tag) ? (

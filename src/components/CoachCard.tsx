@@ -152,7 +152,7 @@ export function CoachCard({
         )
       ) : (
         <button className="coachgo" onClick={() => onGo(pick.mode, pick.focusLine, pick.ownOnly)}>
-          {pick.title} →
+          {pick.title}
         </button>
       )}
     </div>

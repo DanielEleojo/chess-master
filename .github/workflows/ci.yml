@@ -24,3 +24,5 @@ jobs:
         run: npm run check
       - name: Selftest
         run: npm test
+      - name: Worker security tests
+        run: npm run test:worker

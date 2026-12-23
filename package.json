@@ -7,13 +7,17 @@
     "dev": "vite",
     "host": "vite --host",
     "test": "tsx scripts/selftest.ts",
+    "test:worker": "tsx scripts/test-worker.ts",
     "check": "wrangler types && tsc && tsc -p tsconfig.worker.json",
     "build": "vite build",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
+    "@fontsource-variable/libre-franklin": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
     "chess.js": "^1.4.0",
     "chessground": "^9.2.1",
+    "jose": "^6.3.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "stockfish": "^18.0.8"
@@ -23,6 +27,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.13",
     "typescript": "~5.9.0",
     "vite": "^7.1.0",

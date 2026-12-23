@@ -5,3 +5,9 @@
 interface Env {
   VAPID_PRIVATE_JWK: string
 }
+
+// bundled as text by the rule in wrangler.jsonc
+declare module '*.pgn' {
+  const text: string
+  export default text
+}

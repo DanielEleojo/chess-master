@@ -9,12 +9,23 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/data/repertoire.pgn"]
   },
+  "rules": [{ "type": "Text", "globs": ["**/*.pgn"], "fallthrough": false }],
   "kv_namespaces": [{ "binding": "DATA", "id": "2357d8470c904e63b6c1dbed8da73629" }],
   "ai": { "binding": "AI" },
+  // 20 coach replies a minute per signed-in person; each one is a paid AI call.
+  "ratelimits": [{ "name": "COACH_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
+  // Only the address below, which has the login in front of it.
+  "workers_dev": false,
+  "preview_urls": false,
   "routes": [{ "pattern": "chess.meetdanielbaba.com", "custom_domain": true }],
   // Ticket 026: VAPID_PRIVATE_JWK is a secret (wrangler secret put / .dev.vars),
   // not a var — it's the key that signs push auth, unlike the public half here.
   "vars": {
+    // Cloudflare Access: which team signs the login tokens, and for which app.
+    // Both are public (they appear in the login page's own address).
+    // ACCESS_TEAM "" = no login: visitors get anonymous sessions, and no coach.
+    "ACCESS_TEAM": "https://jozi-90-client-preview-pages.cloudflareaccess.com",
+    "ACCESS_AUD": "795e7cd7920df560cb307642b050ebc7fb5142d166855256634976ddcbd643c5",
     "VAPID_SUBJECT": "mailto:danielbaba029@gmail.com",
     "VAPID_PUBLIC_KEY": "BPjBKFvRnW4RE3Gyf-0HnQCJDn82j9hOKUNN4r7GDMKI6RCF_uNyI5Om0yl_IDFYaB0Os6ADAkRTW4-kto58ULk"
   },

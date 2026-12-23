@@ -13,6 +13,7 @@ import { runChecks } from '../src/lib/selftest'
 import { parseGames } from '../src/lib/pgn'
 import { lichessCards, emptyPuzzles, type PuzzleFile } from '../src/lib/puzzles'
 import type { LearnData } from '../src/lib/learn'
+import type { LessonFile } from '../src/lib/lessons'
 
 const read = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
 const json = <T,>(p: string): T => JSON.parse(read(p)) as T
@@ -22,6 +23,7 @@ const results = runChecks({
   traps: parseGames(read('public/data/traps.pgn')),
   tactics: lichessCards({ ...emptyPuzzles(), ...json<PuzzleFile>('public/data/puzzles.json') }),
   learn: json<LearnData>('public/data/learn.json'),
+  lessons: json<LessonFile>('public/data/lessons.json'),
 })
 
 for (const c of results) console.log((c.pass ? 'PASS' : 'FAIL') + '  ' + c.name)

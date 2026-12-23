@@ -70,12 +70,12 @@ async function liveChecks(push: (c: Check) => void): Promise<void> {
 
 export function Selftest(seeds: Seeds) {
   const [out, setOut] = useState<Check[]>([])
-  const { lines, traps, tactics, learn } = seeds
+  const { lines, traps, tactics, learn, lessons } = seeds
 
   useEffect(() => {
-    setOut(runChecks({ lines, traps, tactics, learn }))
+    setOut(runChecks({ lines, traps, tactics, learn, lessons }))
     void liveChecks((c) => setOut((o) => [...o, c]))
-  }, [lines, traps, tactics, learn])
+  }, [lines, traps, tactics, learn, lessons])
 
   const fails = out.filter((c) => !c.pass).length
   return (

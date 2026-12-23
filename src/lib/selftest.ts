@@ -24,6 +24,10 @@ import { OWN_QUOTA, blunderCard, dealCards, type PCard } from './puzzles'
 import { moveKey, type LearnData } from './learn'
 import type { Analysis, FullGame, Tag } from './analyze'
 import { openingGaps } from './discover'
+import { stepLine, type LessonFile } from './lessons'
+import { ORDER, finishLesson, nextSkill, progress, recordSkill } from './mastery'
+import { allNodes, buildBook, exits, label, lineState, openingSans, trapsFor, walkGame } from './book'
+import { LINKS, SKILLS, neighbours, skillById, skillCards } from './skills'
 
 /** The parsed seed data every check runs against — the app loads it over HTTP,
  *  scripts/selftest.ts reads the same files off disk. */
@@ -32,6 +36,7 @@ export interface Seeds {
   traps: Line[]
   tactics: PCard[]
   learn: LearnData
+  lessons: LessonFile
 }
 
 export interface Check {
@@ -39,7 +44,7 @@ export interface Check {
   pass: boolean
 }
 
-export function runChecks({ lines, traps, tactics, learn }: Seeds): Check[] {
+export function runChecks({ lines, traps, tactics, learn, lessons }: Seeds): Check[] {
   const res: Check[] = []
   const ok = (name: string, cond: boolean) => res.push({ name, pass: cond })
   // The account these fixtures are written from. 028 used to need USER pinned
@@ -492,6 +497,89 @@ export function runChecks({ lines, traps, tactics, learn }: Seeds): Check[] {
     gameParts(sparGame(new Chess('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1'), 'b', 'Rookie', false, 3, ME), ME).mark === '½',
   )
 
+  // the opening book
+  for (const sys of [...new Set(lines.map((l) => l.system))]) {
+    const mine = lines.filter((l) => l.system === sys)
+    const book = buildBook(mine)
+    const nodes = allNodes(book)
+    ok(`book ${sys}: every line ends once in the tree`, nodes.flatMap((n) => n.ends).length === mine.length)
+    ok(`book ${sys}: following a line's moves reaches its end`, mine.every((l) => nodes.find((n) => n.key === l.moves.map((m) => m.san).join(' '))?.ends.includes(l)))
+    const my = mine[0].trainAs === 'White' ? 0 : 1
+    const split = nodes.filter((n) => n.ply % 2 === my && n.kids.length > 1).map((n) => n.key)
+    ok(`book ${sys}: one answer on your own turn (${split.join('; ') || 'all good'})`, !split.length)
+  }
+  {
+    const pgn = '[Event "x"]\n[Site "a 1. e4 b"]\n\n1. e4 {[%clk 0:01:00]} 1... e5 {[%clk 0:00:59.9]} 2. Nf3 {[%clk 0:00:58]} 2... Nc6 3. d4 exd4 4. Bc4 Nf6 5. O-O Nxe4 1-0'
+    const c = new Chess()
+    c.loadPgn(pgn)
+    ok('book: quick PGN reading matches a full replay', openingSans(pgn, 99).join() === c.history().join())
+    const book = buildBook(lines.filter((l) => l.system === 'Italian'))
+    walkGame(book, openingSans(pgn, 24))
+    walkGame(book, openingSans(pgn, 24))
+    walkGame(book, ['e4', 'e5', 'Nf3', 'f6'])
+    walkGame(book, ['d4', 'd5'])
+    const out = exits(book, 'w')
+    ok('book: a repeated exit is counted and pinned on the right side', out.length === 1 && out[0].mine && out[0].san === 'd4' && out[0].games === 2 && out[0].node.key === 'e4 e5 Nf3 Nc6')
+    ok('book: a game with another first move is ignored', book.kids[0].games === 3 && !Object.keys(book.left).length)
+    ok('book: move labels read as notation', label(5, 'Bc4') === '3. Bc4' && label(6, 'Bc5') === '3...Bc5')
+    ok('book: weak needs repeated misses', !lineState(undefined).weak && !lineState({ seen: 4, missed: 1 }).weak && lineState({ seen: 6, missed: 2 }).weak)
+    const cb = buildBook(lines.filter((l) => l.system === 'Caro-Kann'))
+    for (let i = 0; i < 2; i++) walkGame(cb, ['e4', 'c6', 'Nc3', 'd5', 'd4', 'dxe4', 'Nxe4', 'Nf6'])
+    const moved = exits(cb, 'b')
+    ok('book: another move order into a book position stays in the book', moved.length === 1 && moved[0].san === 'Nf6' && moved[0].node.key === 'e4 c6 d4 d5 Nc3 dxe4 Nxe4')
+    const caro = trapsFor(buildBook(lines.filter((l) => l.system === 'Caro-Kann')), traps).map((t) => t.name)
+    ok(`book: traps go to the opening they start in (${caro.length} for the Caro-Kann)`, caro.length === 3 && caro.every((n) => n.includes('Caro-Kann')))
+  }
+
+  // the skills
+  const ids = SKILLS.map((x) => x.id)
+  ok(`skills: ${ids.length} skills, ids unique`, ids.length === 24 && new Set(ids).size === ids.length)
+  ok('skills: every link joins real skills', LINKS.every(([a, b]) => a !== b && skillById(a) && skillById(b)))
+  ok('skills: no link drawn twice', new Set(LINKS.map(([a, b]) => [a, b].sort().join())).size === LINKS.length)
+  ok('skills: every skill connects to something', ids.every((id) => neighbours(id).length > 0))
+  ok('skills: teaching order covers every skill once', [...ORDER].sort().join() === [...ids].sort().join())
+  const badFen = SKILLS.filter((x) => {
+    try {
+      return !new Chess(x.fen)
+    } catch {
+      return true
+    }
+  }).map((x) => x.id)
+  ok(`skills: every diagram is a legal position (${badFen.join(', ') || 'all good'})`, !badFen.length)
+  const thin = SKILLS.filter((x) => (x.decks || x.themes) && skillCards(x, tactics).length < 10).map((x) => x.id)
+  ok(`skills: puzzle-fed skills have a full deal (${thin.join(', ') || 'all good'})`, !thin.length)
+  ok('skills: opening skills name systems the repertoire has', SKILLS.every((x) => !x.system || lines.some((l) => l.system === x.system)))
+
+  // lessons: Stockfish checks the answers in scripts/validate-lessons.mjs
+  ok('lessons: keyed by real skills', [...Object.keys(lessons.lessons), ...Object.keys(lessons.playouts)].every(skillById))
+  let walks = true
+  for (const st of Object.values(lessons.lessons).flat())
+    if (st.kind !== 'choose') {
+      const l = stepLine(st)
+      if (l.moves.length !== st.moves.length || l.moves[0].color !== (st.as === 'White' ? 'w' : 'b')) walks = false
+    } else if (st.options.filter((o) => o.ok).length !== 1) walks = false
+  ok('lessons: every step plays through, every question has one answer', walks)
+
+  // mastery
+  const back = skillById('back-rank')!
+  const mh = emptyHistory()
+  const at = (x = back, lesson = true) => progress(x, mh, lines, traps, lesson).state
+  ok('mastery: untouched is new', at() === 'new')
+  finishLesson(mh, 'back-rank')
+  ok('mastery: a finished lesson alone is learning', at() === 'learning')
+  for (let i = 0; i < 8; i++) recordSkill(mh, 'back-rank', i > 1)
+  ok('mastery: 6 of 8 right is not enough', at() === 'learning')
+  for (let i = 0; i < 4; i++) recordSkill(mh, 'back-rank', true)
+  ok('mastery: old misses roll out of the last ten', mh.skills['back-rank'].last.length === 10 && at() === 'mastered')
+  ok('mastery: never without a lesson', at(back, false) === 'learning')
+  const it = skillById('italian')!
+  mh.lines[lines.find((l) => l.system === 'Italian')!.name] = { seen: 3, missed: 0 }
+  ok('mastery: line history from before skills still counts', at(it, false) === 'learning')
+  const all = Object.fromEntries(SKILLS.map((x) => [x.id, progress(x, emptyHistory(), lines, traps, true)]))
+  ok('next skill: starts at the top of the order', nextSkill(all, () => true) === ORDER[0])
+  ok('next skill: only offers what can be opened', nextSkill(all, (id) => id === 'fork') === 'fork')
+  all.pin = { ...all.pin, state: 'learning' }
+  ok('next skill: finishes what was started first', nextSkill(all, () => true) === 'pin')
 
   return res
 }

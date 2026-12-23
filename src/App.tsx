@@ -1,38 +1,37 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { parseGames, type Line } from './lib/pgn'
 import { emptyHistory, loadHistory, type History } from './lib/history'
-import { loadAnalyses } from './lib/analyze'
+import { loadAnalyses, type FullGame } from './lib/analyze'
+import { buildBook, trapsFor } from './lib/book'
 import { lichessCards, loadPuzzles, ownCards, type PCard } from './lib/puzzles'
-import { milestone, ratingHistory, MILESTONES, type Milestone } from './lib/recommend'
-import { startSync, type Game } from './lib/sync'
+import { milestone, ratingHistory, type Milestone, type Pick } from './lib/recommend'
+import { startSync } from './lib/sync'
 import { resolveChessUsername } from './lib/account'
 import { pushOfferable, subscribeToPush } from './lib/push'
 import { emptyLearn, type LearnData } from './lib/learn'
+import { emptyLessons, type LessonFile } from './lib/lessons'
+import { nextSkill, progress } from './lib/mastery'
+import { SKILLS, skillById, skillCards } from './lib/skills'
+import { go, useRoute } from './lib/route'
 import { CoachCard } from './components/CoachCard'
 import { LineDrill } from './modes/LineDrill'
 import { TrapCards } from './modes/TrapCards'
-import { buildDeck } from './lib/traps'
 import { Puzzles } from './modes/Puzzles'
 import { Analysis } from './modes/Analysis'
 import { Spar } from './modes/Spar'
-import { RUNGS } from './lib/spar'
-import { Learn } from './modes/Learn'
+import { Ideas } from './modes/Ideas'
+import { OpeningBook } from './modes/OpeningBook'
+import { SkillPage } from './modes/SkillPage'
+import { Lesson } from './modes/Lesson'
+import { PlayOut } from './modes/PlayOut'
+import { Games } from './modes/Games'
 import { NextRung } from './modes/NextRung'
-import { SCAN_N } from './lib/gaps'
 import { Selftest } from './modes/Selftest'
 import { Discover } from './modes/Discover'
 
-type Mode =
-  | 'home'
-  | 'lines'
-  | 'traps'
-  | 'puzzles'
-  | 'analysis'
-  | 'spar'
-  | 'learn'
-  | 'nextrung'
-  | 'discover'
-  | 'selftest'
+const SELFTEST = new URLSearchParams(location.search).has('selftest')
+// pages a mode was opened from, and so goes back to
+const isHub = (route: string) => /^(|games|skill\/.*)$/.test(route)
 type Toast = { id: number; text: string }
 
 // "last synced Xs ago" — home screen only, no spinners (006)
@@ -46,76 +45,26 @@ function LastSynced({ at }: { at: number }) {
   return <span>synced {Math.max(0, Math.round((Date.now() - at) / 1000))}s ago</span>
 }
 
-// The milestone ladder (018) drawn to scale: every rung from his next stop up
-// to master, his marker where the rating actually lands. Rungs sit at even
-// spacing — it's a ladder he climbs, not a linear rating axis. The first entry
-// is the floor below the bottom milestone, so a sub-400 marker has somewhere
-// to sit; it carries no tick of its own.
-const LADDER = [MILESTONES[0] - 100, ...MILESTONES]
-
-function Climb({ ms }: { ms: Milestone }) {
-  const last = LADDER.length - 1
-  let i = LADDER.findIndex((_, k) => k < last && ms.rating < LADDER[k + 1])
-  if (i < 0) i = last - 1 // past the top rung — pin to the end
-  const raw = (i + (ms.rating - LADDER[i]) / (LADDER[i + 1] - LADDER[i])) / last
-  const pos = Math.min(100, Math.max(0, raw * 100))
-  return (
-    <section className="climb">
-      <div className="climbnow">
-        <span className="rating">{ms.rating}</span>
-        <span className="eyebrow">{ms.timeClass}</span>
-        {ms.trend !== 0 && (
-          <span className={`trend${ms.trend < 0 ? ' down' : ''}`}>
-            {ms.trend > 0 ? '+' : ''}
-            {ms.trend} last 10 games
-          </span>
-        )}
-      </div>
-      <div className="rail">
-        <span className="covered" style={{ width: `${pos}%` }} />
-        <span className="marker" style={{ left: `${pos}%` }} />
-        {MILESTONES.map((m, k) => {
-          const at = `${((k + 1) / last) * 100}%`
-          const kind = m === ms.next ? ' next' : k === MILESTONES.length - 1 ? ' last' : ''
-          return (
-            <span key={m}>
-              <span className={`rung-tick${kind}`} style={{ left: at }} />
-              <span className={`rung-label${kind}`} style={{ left: at }}>
-                {m}
-              </span>
-              {kind && (
-                <span className="rung-name" style={{ left: at }}>
-                  {kind === ' next' ? 'next stop' : 'master'}
-                </span>
-              )}
-            </span>
-          )
-        })}
-      </div>
-    </section>
-  )
-}
-
 export default function App() {
   const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading')
   const [lines, setLines] = useState<Line[]>([])
   const [traps, setTraps] = useState<Line[]>([])
   const [learn, setLearn] = useState<LearnData>(emptyLearn())
   const historyRef = useRef<History>(emptyHistory())
-  const [mode, setMode] = useState<Mode>(() =>
-    new URLSearchParams(location.search).get('selftest') ? 'selftest' : 'home',
-  )
-  const [dealNo, setDealNo] = useState(0) // remount key: fresh session per entry
+  const [lessons, setLessons] = useState<LessonFile>(emptyLessons())
+  const route = useRoute()
+  const hub = useRef('')
+  if (isHub(route)) hub.current = route
   const [toasts, setToasts] = useState<Toast[]>([])
   const [syncedAt, setSyncedAt] = useState(0)
   const [unseenN, setUnseenN] = useState(0)
   const [focus, setFocus] = useState<string | undefined>() // coach deep-link: drill this line first
-  const [ownOnly, setOwnOnly] = useState(false) // coach deep-link: tactics deals his blunders only
   const [tactics, setTactics] = useState<PCard[]>([])
   const [own, setOwn] = useState<PCard[]>([])
   const [analysedN, setAnalysedN] = useState(0)
   const [rung, setRung] = useState(0) // sparring ladder, see Spar.tsx — localStorage
   const [ms, setMs] = useState<Milestone | null>(null) // real rating off the archives
+  const [games, setGames] = useState<FullGame[]>([]) // every synced game, for the rating and the opening book
   const [chessUser, setChessUser] = useState('') // this account's chess.com username
   const [pushable, setPushable] = useState(false) // show the "notify me" link (026)
   const toastId = useRef(0)
@@ -132,7 +81,7 @@ export default function App() {
       const months: string[] = await fetch('/api/data/archives')
         .then((r) => (r.ok ? r.json() : []))
         .catch(() => [])
-      const games: Game[] = (
+      const games: FullGame[] = (
         await Promise.all(
           months.map((m) =>
             fetch(`/api/data/archives/${m}`)
@@ -141,14 +90,15 @@ export default function App() {
           ),
         )
       ).flatMap((a) => a.games ?? [])
+      setGames(games)
       setMs(milestone(ratingHistory(games, chessUser)))
     })()
   }, [chessUser])
 
   // home-card "N new" count and his own tactics cards — both refreshed each time
-  // we land on home, so a game analyzed this session is dealable straight after
+  // we land on a hub page, so a game analyzed this session is dealable straight after
   useEffect(() => {
-    if (mode !== 'home') return
+    if (!isHub(route)) return
     fetch('/api/data/sync-state')
       .then((r) => (r.ok ? r.json() : {}))
       .then((s: { unseen?: string[] }) => setUnseenN(s.unseen?.length ?? 0))
@@ -159,7 +109,7 @@ export default function App() {
       setAnalysedN(games.length)
     })
     setRung(+(localStorage.getItem('cm.rung') ?? 0) || 0)
-  }, [mode])
+  }, [route])
 
   // Multi-account: this login's chess.com username (prompted once, then
   // stored) has to resolve before sync knows whose games to pull.
@@ -184,17 +134,19 @@ export default function App() {
   useEffect(() => {
     ;(async () => {
       try {
-        const [rep, trp, hist, puz, lrn] = await Promise.all([
+        const [rep, trp, hist, puz, lrn, les] = await Promise.all([
           fetch('/data/repertoire.pgn').then((r) => r.text()),
           fetch('/data/traps.pgn').then((r) => r.text()),
           loadHistory(),
           loadPuzzles(),
           fetch('/data/learn.json').then((r) => r.json()),
+          fetch('/data/lessons.json').then((r) => r.json()),
         ])
         setLines(parseGames(rep))
         setTraps(parseGames(trp))
         setTactics(lichessCards(puz))
         setLearn(lrn)
+        setLessons(les)
         historyRef.current = hist
         setState('ready')
       } catch (e) {
@@ -204,19 +156,23 @@ export default function App() {
     })()
   }, [])
 
-  if (state === 'loading') return <div className="center dim">loading seeds…</div>
+  if (state === 'loading') return <div className="center dim">Setting up the board…</div>
   if (state === 'error')
     return (
-      <div className="center bad">Couldn't load data/*.pgn — is this running via npm run dev?</div>
+      <div className="center bad">The lessons and lines didn’t load. Check your connection, then reload the page.</div>
     )
 
   const h = historyRef.current
-  const go = (m: Mode, focusLine?: string, only?: boolean) => {
+  // coach and next-rung picks name a mode; a line to deal first rides beside it
+  const goPick = (m: Pick['mode'], focusLine?: string, only?: boolean, system?: string) => {
     setFocus(focusLine)
-    setOwnOnly(!!only)
-    setDealNo((n) => n + 1)
-    setMode(m)
+    go(only ? 'puzzles/own' : system ? `${m}/${system}` : m)
   }
+  const open = (r: string) => {
+    setFocus(undefined)
+    go(r)
+  }
+  const exit = () => go(hub.current)
 
   // Toasts float over every mode — non-blocking, stay until clicked (006)
   const toastStack = (
@@ -239,151 +195,108 @@ export default function App() {
     </>
   )
 
-  if (mode === 'lines')
+  const [page, arg = '', arg2 = ''] = route.split('/')
+  const skill = skillById(arg)
+  if (SELFTEST)
+    return wrap(<Selftest lines={lines} traps={traps} tactics={tactics} learn={learn} lessons={lessons} />)
+  if (page === 'lines') {
+    // the drill indexes into its own list, so a single system's lines renumber
+    const some = arg ? lines.filter((l) => l.system === arg).map((l, idx) => ({ ...l, idx })) : lines
+    if (some.length)
+      return wrap(<LineDrill key={route} lines={some} history={h} learn={learn} focus={focus} onExit={exit} />)
+  }
+  const systemLines = (s?: string) => lines.filter((l) => l.system === s)
+  if (page === 'traps') {
+    const some = skill?.system ? trapsFor(buildBook(systemLines(skill.system)), traps) : traps
+    return wrap(<TrapCards key={route} traps={some} history={h} onExit={exit} />)
+  }
+  if (page === 'puzzles')
     return wrap(
-      <LineDrill
-        key={dealNo}
-        lines={lines}
+      <Puzzles key={route} lichess={tactics} own={own} history={h} ownOnly={arg === 'own'} onExit={exit} />,
+    )
+  if (page === 'practice' && skill)
+    return wrap(
+      <Puzzles key={route} lichess={skillCards(skill, tactics)} own={[]} history={h} skill={skill} onExit={exit} />,
+    )
+  if (page === 'lesson' && skill && lessons.lessons[skill.id])
+    return wrap(<Lesson key={route} skill={skill} steps={lessons.lessons[skill.id]} history={h} onExit={() => go('skill/' + skill.id)} />)
+  if (page === 'playout' && skill && lessons.playouts[skill.id]?.[+arg2])
+    return wrap(<PlayOut key={route} skill={skill} setup={lessons.playouts[skill.id][+arg2]} history={h} onExit={() => go('skill/' + skill.id)} />)
+  if (page === 'analysis') return wrap(<Analysis lines={lines} user={chessUser} onExit={exit} />)
+  if (page === 'spar') return wrap(<Spar lines={lines} user={chessUser} onExit={exit} />)
+  if (page === 'nextrung')
+    return wrap(<NextRung lines={lines} ms={ms} user={chessUser} onGo={goPick} onExit={exit} />)
+  if (page === 'discover') return wrap(<Discover lines={lines} user={chessUser} onExit={exit} />)
+  if (page === 'games')
+    return wrap(
+      <Games ms={ms} unseen={unseenN} analysed={analysedN} own={own.length} rung={rung} tactics={tactics.length} onOpen={open} onExit={() => go('')} />,
+    )
+
+  const hasLesson = (id: string) => !!lessons.lessons[id]
+  const states = Object.fromEntries(SKILLS.map((s) => [s.id, progress(s, h, lines, traps, hasLesson(s.id))]))
+  if (page === 'skill' && skill?.system && systemLines(skill.system).length)
+    return wrap(
+      <OpeningBook
+        key={route}
+        skill={skill}
+        prog={states[skill.id]}
+        lines={systemLines(skill.system)}
+        traps={traps}
+        games={games}
+        user={chessUser}
         history={h}
         learn={learn}
-        focus={focus}
-        onExit={() => setMode('home')}
+        cards={skillCards(skill, tactics).length}
+        onDrill={(line) => goPick('lines', line, false, skill.system)}
+        onOpen={open}
+        onExit={() => go('')}
       />,
     )
-  if (mode === 'traps')
-    return wrap(<TrapCards key={dealNo} traps={traps} history={h} onExit={() => setMode('home')} />)
-  if (mode === 'puzzles')
+  if (page === 'skill' && skill)
     return wrap(
-      <Puzzles
-        key={dealNo}
-        lichess={tactics}
-        own={own}
-        history={h}
-        ownOnly={ownOnly}
-        onExit={() => setMode('home')}
+      <SkillPage
+        key={route}
+        skill={skill}
+        prog={states[skill.id]}
+        lessons={lessons}
+        cards={skillCards(skill, tactics).length}
+        onOpen={open}
+        onExit={() => go('')}
       />,
     )
-  if (mode === 'analysis')
-    return wrap(<Analysis key={dealNo} lines={lines} user={chessUser} onExit={() => setMode('home')} />)
-  if (mode === 'spar')
-    return wrap(<Spar key={dealNo} lines={lines} user={chessUser} onExit={() => setMode('home')} />)
-  if (mode === 'learn') return wrap(<Learn key={dealNo} learn={learn} onExit={() => setMode('home')} />)
-  if (mode === 'nextrung')
-    return wrap(
-      <NextRung key={dealNo} lines={lines} ms={ms} user={chessUser} onGo={go} onExit={() => setMode('home')} />,
-    )
-  if (mode === 'discover')
-    return wrap(<Discover key={dealNo} lines={lines} user={chessUser} onExit={() => setMode('home')} />)
-  if (mode === 'selftest')
-    return wrap(<Selftest lines={lines} traps={traps} tactics={tactics} learn={learn} />)
 
-  const lineStats = Object.values(h.lines)
-  const drilled = lineStats.reduce((n, s) => n + s.seen, 0)
-  const clean = lineStats.reduce((n, s) => n + s.seen - s.missed, 0)
-  const cardStats = Object.values(h.traps)
-  const dealt = cardStats.reduce((n, s) => n + s.seen, 0)
-  const firstTry = cardStats.reduce((n, s) => n + s.seen - s.missed, 0)
-  const puzStats = Object.values(h.puzzles)
-  const puzzled = puzStats.reduce((n, s) => n + s.seen, 0)
-  const puzFirst = puzStats.reduce((n, s) => n + s.seen - s.missed, 0)
+  const mastered = Object.values(states).filter((s) => s.state === 'mastered').length
   return wrap(
     <div className="home">
-      <header className="sheethead">
-        <span className="eyebrow">Chess Master</span>
-        <span className="who">
-          {chessUser || '…'} · <LastSynced at={syncedAt} />
-        </span>
+      <header className="title">
+        <div>
+          <h1>Chess Master</h1>
+          <p className="lede">
+            {ms ? `You are ${ms.rating} in ${ms.timeClass}. The next stop is ${ms.next}.` : 'Learn an idea, practise it, then find it in your own games.'}
+          </p>
+          <p className="who">
+            {mastered} of {SKILLS.length} ideas mastered. {chessUser && <>Playing as {chessUser}, <LastSynced at={syncedAt} />.</>}
+          </p>
+        </div>
+        <CoachCard history={h} unseen={unseenN} lines={lines} ms={ms} onGo={goPick} />
       </header>
-      {ms && <Climb ms={ms} />}
-      <CoachCard history={h} unseen={unseenN} lines={lines} ms={ms} onGo={go} />
-      <div className="ledger">
-        <button className="row" onClick={() => go('nextrung')}>
-          <span className="name">Next rung</span>
-          <span className="what">
-            what your last {SCAN_N} games say is missing for {ms ? ms.next : 'the next rung'}
-          </span>
-          <span className="stat">{ms ? <><b>{ms.next - ms.rating}</b> points to go</> : 'no rating yet'}</span>
-        </button>
-        <button className="row" onClick={() => go('discover')}>
-          <span className="name">Openings to learn</span>
-          <span className="what">real openings your games reach with no repertoire answer</span>
-        </button>
-        <button className="row" onClick={() => go('lines')}>
-          <span className="name">Line drill</span>
-          <span className="what">{lines.length} repertoire lines · misses come back</span>
-          <span className="stat">
-            {drilled > 0 ? (
-              <>
-                <b>{drilled}</b> drilled · <b>{Math.round((clean / drilled) * 100)}%</b> clean
-              </>
-            ) : (
-              'not drilled yet'
-            )}
-          </span>
-        </button>
-        <button className="row" onClick={() => go('learn')}>
-          <span className="name">Learn</span>
-          <span className="what">plans, pawn breaks, and key squares for your three systems</span>
-          <span className="stat dim">reference</span>
-        </button>
-        <button className="row" onClick={() => go('traps')}>
-          <span className="name">Trap cards</span>
-          <span className="what">{buildDeck(traps).length} cards that punish junk openings</span>
-          <span className="stat">
-            {dealt > 0 ? (
-              <>
-                <b>{dealt}</b> dealt · <b>{Math.round((firstTry / dealt) * 100)}%</b> first try
-              </>
-            ) : (
-              'not dealt yet'
-            )}
-          </span>
-        </button>
-        <button className="row" onClick={() => go('puzzles')}>
-          <span className="name">Tactics</span>
-          <span className="what">
-            {tactics.length} puzzles from your openings
-            {own.length > 0 && <> · {own.length} of your own positions</>}
-          </span>
-          <span className="stat">
-            {puzzled > 0 ? (
-              <>
-                <b>{puzzled}</b> solved · <b>{Math.round((puzFirst / puzzled) * 100)}%</b> first try
-              </>
-            ) : (
-              'not solved yet'
-            )}
-          </span>
-        </button>
-        <button className="row" onClick={() => go('analysis')}>
-          <span className="name">Game analysis</span>
-          <span className="what">engine-checks your real games for blunders</span>
-          <span className="stat">
-            {unseenN > 0 && <span className="new">{unseenN} new · </span>}
-            <b>{analysedN}</b> analysed
-          </span>
-        </button>
-        <button className="row" onClick={() => go('spar')}>
-          <span className="name">Sparring</span>
-          <span className="what">play a Stockfish weak enough to beat</span>
-          <span className="stat">
-            rung <b>{rung + 1}</b>/{RUNGS.length} · {RUNGS[rung].name}
-          </span>
-        </button>
-      </div>
-      <div className="homefoot">
-        <a className="tiny" href="?selftest=1">
-          selftest
-        </a>
+      <Ideas
+        states={states}
+        next={nextSkill(states, hasLesson)}
+        games={unseenN ? `${unseenN} to review` : ms ? `${ms.next - ms.rating} points to ${ms.next}` : 'analysis and sparring'}
+        onOpen={open}
+      />
+      <footer className="homefoot">
+        <span>
+          Ideas drawn from Capablanca, Chernev, Fischer and Rozman, taught here in our own words and positions.
+        </span>
+        <a className="tiny" href="?selftest=1">Selftest</a>
         {pushable && (
-          <button
-            className="tiny"
-            onClick={() => void subscribeToPush().then((ok) => ok && setPushable(false))}
-          >
-            Notify me if I go quiet →
+          <button className="tiny" onClick={() => void subscribeToPush().then((ok) => ok && setPushable(false))}>
+            Notify me if I go quiet
           </button>
         )}
-      </div>
+      </footer>
     </div>,
   )
 }

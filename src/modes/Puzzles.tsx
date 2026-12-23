@@ -5,7 +5,9 @@ import { Board, syncBoard } from '../components/Board'
 import { ModeHead } from '../components/ModeHead'
 import { beep, shake, useLater } from '../lib/fx'
 import { bump, saveHistory, type History } from '../lib/history'
-import { dealCards, type PCard } from '../lib/puzzles'
+import { DEAL, dealCards, type PCard } from '../lib/puzzles'
+import { recordSkill } from '../lib/mastery'
+import { SKILLS, feeds, type Skill } from '../lib/skills'
 
 type Dealt = PCard & { result: 'good' | 'bad' | null }
 
@@ -34,6 +36,13 @@ function ratchet(hitRate: number): void {
   localStorage.setItem('cm.puzzleStrong', '0')
 }
 
+// One idea's deck can be thin near the top of the ratchet; a short deal teaches
+// less than an easier one, so the floor gives way when too few cards clear it.
+function atFloor(cards: PCard[], floor: number): PCard[] {
+  const hard = cards.filter((c) => c.rating === undefined || c.rating >= floor)
+  return hard.length >= DEAL ? hard : cards
+}
+
 // Tactics (ticket 013). Same card sprint as the trap deck, but a card can run
 // two moves: solve, the opponent answers, solve again. `ownOnly` is the coach's
 // blunder-cluster deep link — deal his own mistakes back and nothing else.
@@ -42,19 +51,21 @@ export function Puzzles({
   own,
   history,
   ownOnly,
+  skill,
   onExit,
 }: {
   lichess: PCard[]
   own: PCard[]
   history: History
   ownOnly?: boolean
+  skill?: Skill // practising one idea: only its cards, and no ratchet
   onExit: () => void
 }) {
   const [floor] = useState(() => FLOORS[floorIdx()])
   const [strong] = useState(() => +(localStorage.getItem('cm.puzzleStrong') ?? 0) || 0)
   const [cards] = useState<Dealt[]>(() =>
     dealCards(
-      lichess.filter((c) => c.rating === undefined || c.rating >= floor),
+      atFloor(lichess, floor),
       own,
       history,
       ownOnly,
@@ -153,7 +164,11 @@ export function Puzzles({
   function finish() {
     st.current.drill = null
     const originals = cards.filter((c) => !c.retry)
-    for (const c of originals) bump(history.puzzles, c.key, c.result === 'bad')
+    for (const c of originals) {
+      bump(history.puzzles, c.key, c.result === 'bad')
+      // a mixed deal counts toward every idea its cards show
+      for (const s of skill ? [skill] : SKILLS.filter((x) => feeds(x, c))) recordSkill(history, s.id, c.result === 'good')
+    }
     const good = originals.filter((c) => c.result === 'good').length
     history.sessions.push({
       mode: 'puzzles',
@@ -162,7 +177,7 @@ export function Puzzles({
       good,
     })
     saveHistory(history)
-    if (!ownOnly && originals.length) ratchet(good / originals.length)
+    if (!ownOnly && !skill && originals.length) ratchet(good / originals.length)
     setCi(cards.length)
   }
 
@@ -195,15 +210,17 @@ export function Puzzles({
   return (
     <>
       <ModeHead
-        title="Tactics"
+        title={skill?.name ?? 'Tactics'}
         sub={
-          ownOnly
+          skill
+            ? skill.blurb
+            : ownOnly
             ? 'your own flagged positions — the move you missed, second chance'
             : 'your mistakes and your openings’ tactics · miss = see the shot, it returns this deal'
         }
         onExit={onExit}
         right={
-          !ownOnly && (
+          !ownOnly && !skill && (
             <span className="badge gold">
               {floor}+ · {strong}/{DEALS_TO_CLIMB}
             </span>
@@ -239,7 +256,7 @@ export function Puzzles({
             </div>
             {awaitNext && (
               <button className="primary" onClick={() => next(ci)}>
-                Next →
+                Next
               </button>
             )}
           </div>
@@ -263,7 +280,7 @@ export function Puzzles({
             ))}
           </ul>
           <button className="primary" onClick={onExit}>
-            Home
+            Done
           </button>
         </div>
       )}

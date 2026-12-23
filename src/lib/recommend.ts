@@ -11,7 +11,8 @@ import type { Game } from './sync'
 // Weakness knobs — how many repeats before the coach calls it (018's open question).
 export const LEFT_LINE_MIN = 2 // left the same line early in ≥2 analyzed games
 export const CLUSTER_MIN = 3 // ≥3 flagged moves land in the same game phase
-export const WEAK_STAT_MIN = 2 // ≥2 recorded misses at ≥1/3 miss rate
+export const WEAK_STAT_MIN = 2 // ≥2 recorded misses...
+export const WEAK_RATE = 1 / 3 // ...at ≥1/3 miss rate
 
 export interface Pick {
   kind: 'inactive' | 'new-games' | 'left-line' | 'extend' | 'blunder-cluster' | 'weak-drill' | 'default'
@@ -132,7 +133,7 @@ function nextByEvidence(
   // weakest drill/trap stat
   const weak = (rec: Record<string, Stat>, mode: 'lines' | 'traps' | 'puzzles') =>
     Object.entries(rec)
-      .filter(([, s]) => s.missed >= WEAK_STAT_MIN && s.missed / s.seen >= 1 / 3)
+      .filter(([, s]) => s.missed >= WEAK_STAT_MIN && s.missed / s.seen >= WEAK_RATE)
       .map(([name, s]) => ({ name, s, mode, rate: s.missed / s.seen }))
   const worstStat = [
     ...weak(h.lines, 'lines'),

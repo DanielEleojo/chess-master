@@ -6,7 +6,7 @@ export interface Stat {
 }
 
 export interface SessionLog {
-  mode: 'lines' | 'traps' | 'puzzles'
+  mode: 'lines' | 'traps' | 'puzzles' | 'lesson' | 'playout'
   at: string
   lines?: number
   moves?: number
@@ -16,14 +16,20 @@ export interface SessionLog {
   good?: number
 }
 
+export interface SkillRec {
+  lesson?: string // when the lesson was first finished
+  last: number[] // recent first-try results, 1 or 0, newest last
+}
+
 export interface History {
   lines: Record<string, Stat>
   traps: Record<string, Stat>
   puzzles: Record<string, Stat> // tactics cards (013), lichess and his own alike
+  skills: Record<string, SkillRec> // results for each idea, by skill id
   sessions: SessionLog[]
 }
 
-export const emptyHistory = (): History => ({ lines: {}, traps: {}, puzzles: {}, sessions: [] })
+export const emptyHistory = (): History => ({ lines: {}, traps: {}, puzzles: {}, skills: {}, sessions: [] })
 
 export async function loadHistory(): Promise<History> {
   try {

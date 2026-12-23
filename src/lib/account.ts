@@ -15,9 +15,11 @@ export async function resolveChessUsername(): Promise<string> {
 
   const entered = window.prompt('Your chess.com username, for syncing your games:')?.trim().toLowerCase()
   if (!entered) return ''
-  void fetch('/api/data/settings', {
+  // awaited: a new visitor's first save opens their account, and the sync that
+  // follows has to land in that same one
+  await fetch('/api/data/settings', {
     method: 'PUT',
     body: JSON.stringify({ ...s, chessUsername: entered }),
-  })
+  }).catch(() => {})
   return entered
 }

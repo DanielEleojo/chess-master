@@ -67,23 +67,29 @@ or the Stockfish worker stay in the browser view.
 ## Deploying your own
 
 The committed Cloudflare config is wired to one account. Nothing in it is
-secret, but a fork has four values to replace in `wrangler.jsonc`:
+secret, but a fork has five values to replace in `wrangler.jsonc`:
 
 1. `wrangler kv namespace create DATA` → paste the id over `kv_namespaces[0].id`
 2. Replace or delete the `routes` custom domain
 3. Generate your own VAPID pair for Web Push — public half into `vars`, private half via `wrangler secret put VAPID_PRIVATE_JWK`
 4. Point `VAPID_SUBJECT` at your own contact address
+5. Set `ACCESS_TEAM` and `ACCESS_AUD` to your own Cloudflare Access application, or set `ACCESS_TEAM` to `""` to run without a login
 
-No login is required to use the deployed site: a visitor without a Cloudflare
-Access session gets a random id minted on first visit and remembered in a
-cookie, so every browser gets its own isolated slice of KV automatically.
-Putting **Cloudflare Access** in front of the Worker is optional — it buys a
-real login (so an account follows a person across browsers/devices instead
-of being pinned to one), not data isolation, which exists either way.
+**With Cloudflare Access** in front, an account is the email in Access's signed
+token, which the Worker verifies itself. **Without it**, a visitor's first save
+opens an anonymous session: a random token in an httpOnly cookie, stored only
+as a hash, that ends after 180 days without a visit. Each account sees only its
+own data either way.
+
+The coach's written replies cost money per call, so they need a login and stop
+at 20 a minute per person. Without a login the coach still shows its facts.
+
+`npm run test:worker` attacks all of this: forged headers, swapped cookies,
+bad tokens, other sites, oversized bodies and the coach limit.
 
 `scripts/migrate-to-kv.sh <namespace-id> <account-id>` seeds your first
-account from local `data/` — pass an Access login email if you've set that
-up, or the cookie value from a first visit otherwise.
+account from local `data/` — the account id
+is your Access login email.
 
 ## License
 

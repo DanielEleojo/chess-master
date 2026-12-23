@@ -36,6 +36,18 @@ export interface PushSubscription {
   keys: { p256dh: string; auth: string }
 }
 
+// The browser reports its own push address, so it is input like any other: only
+// the real push services are ever sent to, never an address someone made up.
+export function isPushService(endpoint: unknown): boolean {
+  if (typeof endpoint !== 'string' || !URL.canParse(endpoint)) return false
+  const { protocol, hostname, port } = new URL(endpoint)
+  return (
+    protocol === 'https:' &&
+    !port &&
+    /^(fcm\.googleapis\.com|(.+\.)?push\.services\.mozilla\.com|(.+\.)?notify\.windows\.com|(.+\.)?push\.apple\.com)$/.test(hostname)
+  )
+}
+
 async function vapidJwt(privateJwk: JsonWebKey, endpoint: string, subject: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     'jwk',
