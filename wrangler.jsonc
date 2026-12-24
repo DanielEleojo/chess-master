@@ -29,5 +29,5 @@
     "VAPID_SUBJECT": "mailto:danielbaba029@gmail.com",
     "VAPID_PUBLIC_KEY": "BPjBKFvRnW4RE3Gyf-0HnQCJDn82j9hOKUNN4r7GDMKI6RCF_uNyI5Om0yl_IDFYaB0Os6ADAkRTW4-kto58ULk"
   },
-  "triggers": { "crons": ["0 0 * * *"] }
+  "triggers": { "crons": ["0 0 * * *", "30 */6 * * *"] }
 }

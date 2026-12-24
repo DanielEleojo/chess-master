@@ -9,6 +9,7 @@
 
 import starter from '../data/repertoire.pgn' // the repo's lines, for accounts with none of their own yet
 import { identify, endSession, isAccount, startSession, type Caller } from './auth'
+import { HEALTH_CRON, healthRoute, noteError, runChecks } from './health'
 import { isPushService, sendPush, type PushSubscription } from './push'
 
 const NAME_RE = /^(archives\/)?[\w-]+$/
@@ -22,6 +23,15 @@ const COACH_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct'
 
 const PROMPT_MAX = 4000 // characters; the app's own prompts run to about 1,500
 
+async function askCoach(env: Env, prompt: string): Promise<string> {
+  const out = (await env.AI.run(COACH_MODEL, {
+    messages: [{ role: 'user', content: prompt }],
+    max_tokens: 200,
+    temperature: 0.6,
+  })) as { response?: string }
+  return out.response ?? ''
+}
+
 async function coachRoute(caller: Caller | null, request: Request, env: Env): Promise<Response> {
   if (request.method === 'GET') return Response.json({ ok: true })
   if (request.method !== 'POST') return new Response(null, { status: 405 })
@@ -33,12 +43,7 @@ async function coachRoute(caller: Caller | null, request: Request, env: Env): Pr
   if (!(await env.COACH_LIMIT.limit({ key: caller.uid })).success)
     return new Response('too many coach requests, try again in a minute', { status: 429, headers: { 'Retry-After': '60' } })
   try {
-    const out = (await env.AI.run(COACH_MODEL, {
-      messages: [{ role: 'user', content: prompt }],
-      max_tokens: 200,
-      temperature: 0.6,
-    })) as { response?: string }
-    return Response.json({ response: out.response ?? '' })
+    return Response.json({ response: await askCoach(env, prompt) })
   } catch (e) {
     console.error('coach failed:', e)
     return new Response(null, { status: 502 })
@@ -191,6 +196,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
   // them sending writes with a visitor's cookies attached as well.
   if (writes && request.headers.get('Origin') !== url.origin) return new Response('wrong origin', { status: 403 })
 
+  if (url.pathname === '/api/health' && !writes) return healthRoute(env)
+
   if (url.pathname === '/api/session') {
     if (request.method !== 'DELETE') return new Response(null, { status: 405 })
     return new Response('signed out', { headers: { 'Set-Cookie': await endSession(request, env) } })
@@ -215,17 +222,22 @@ export default {
       return await handle(request, env)
     } catch (e) {
       console.error('request failed:', e)
+      if (env.DATA) await noteError(env, 'a request crashed')
       return new Response('server error', { status: 500 })
     }
   },
 
-  // Daily Cron Trigger (ticket 026): fires once per account the first day it
+  // Two timers: the health checks, and the daily reminder (ticket 026), which fires once per account the first day it
   // crosses PUSH_INACTIVITY_DAYS quiet, never repeats until a new session resets it.
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
     const missing = missingConfig(env)
     if (missing.length) throw new Error(`missing configuration: ${missing.join(', ')}`)
+    if (event.cron === HEALTH_CRON) return void (await runChecks(env, askCoach))
     for (const uid of await listAccounts(env)) {
-      await pushAccount(uid, env).catch((e) => console.error('push failed:', e))
+      await pushAccount(uid, env).catch((e) => {
+        console.error('push failed:', e)
+        return noteError(env, 'a reminder failed to send')
+      })
     }
   },
 } satisfies ExportedHandler<Env>

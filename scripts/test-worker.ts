@@ -17,9 +17,12 @@ const ok = (name: string, pass: boolean) => {
 }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-worker-'))
-const out = path.join(dir, 'worker.mjs')
-await build({ entryPoints: ['worker/index.ts'], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', loader: { '.pgn': 'text' }, outfile: out, logLevel: 'error' })
-const worker = (await import(pathToFileURL(out).href)).default
+const load = async (entry: string, copy = '') => {
+  const out = path.join(dir, path.basename(entry, '.ts') + copy + '.mjs')
+  await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', loader: { '.pgn': 'text' }, outfile: out, logLevel: 'error' })
+  return import(pathToFileURL(out).href)
+}
+const worker = (await load('worker/index.ts')).default
 
 // the stand-in login
 const real = await generateKeyPair('RS256')
@@ -158,6 +161,59 @@ for (const k of ['COACH_LIMIT', 'ACCESS_TEAM', 'ACCESS_AUD', 'VAPID_PRIVATE_JWK'
   const r = await call('/api/data/settings', { jwt: owner }, { ...env, [k]: undefined })
   ok(`setup: a missing ${k} stops the server and names itself`, r.status === 500 && (await r.text()).includes(k))
 }
+
+// health
+const { HEALTH_CRON } = await load('worker/health.ts')
+const status = (await load('worker/status.ts')).default
+const conf = fs.readFileSync('wrangler.jsonc', 'utf8')
+ok('health: the timer in the settings is the one the code listens for', conf.includes(`"${HEALTH_CRON}"`))
+const health = async (e = env) => {
+  const r = await call('/api/health', {}, e)
+  return { status: r.status, body: await r.text() }
+}
+const check = (over = {}) => worker.scheduled({ cron: HEALTH_CRON }, { ...env, ...over })
+kv.delete('health/error')
+ok('health: never checked counts as a problem', (await health()).status === 503)
+aiCalls = 0
+await check()
+ok('health: all well is a 200', (await health()).status === 200)
+ok('health: asking is free, only the timer calls the coach', aiCalls === 1)
+await check({ AI: { run: async () => { throw new Error('5028: model was deprecated for owner@example.com') } } })
+let h = await health()
+ok('health: a retired coach model is reported', h.status === 503 && h.body.includes('coach'))
+ok('health: the public report has no error text or names', !/5028|owner|@/.test(h.body))
+await check({ AI: { run: async () => ({}) } })
+ok('health: an empty coach reply is reported', (await health()).status === 503)
+let tries = 0
+await check({ AI: { run: async () => { if (!tries++) throw new Error('blip'); return { response: 'ready' } } } })
+ok('health: one blip is not reported', (await health()).status === 200)
+await check({ ACCESS_TEAM: 'http://127.0.0.1:1' })
+ok('health: a broken login is reported', (await health()).body.includes('sign in'))
+await check()
+const report = JSON.parse(kv.get('health/report')!)
+kv.set('health/report', JSON.stringify({ ...report, at: Date.now() - 14 * 3600_000 }))
+ok('health: a stopped timer is reported', (await health()).body.includes('stopped'))
+await check()
+const down = { get: async () => { throw new Error('kv down') }, put: async () => { throw new Error('kv down') } }
+ok('health: broken storage is reported', (await health({ ...env, DATA: down })).body.includes('saved data'))
+let writes = 0
+const crashing = { ...env, ASSETS: { fetch: async () => { throw new Error('boom') } }, DATA: { ...(env.DATA as object), put: async (k: string, v: string) => void (writes++, kv.set(k, v)) } }
+const crashes = [await call('/', {}, crashing), await call('/', {}, crashing)]
+ok('health: a crash is noted once, not on every request', crashes.every((r) => r.status === 500) && writes === 1)
+ok('health: a crash since the last check is reported', (await health()).body.includes('a request crashed'))
+kv.set('health/error', JSON.stringify({ at: Date.now() - 8 * 3600_000, problem: 'a request crashed' }))
+ok('health: an old crash is not reported for ever', (await health()).status === 200)
+ok('health: a missing setting is a failure', (await health({ ...env, COACH_LIMIT: undefined })).status === 500)
+
+const seen: string[] = []
+const SITE_BINDING = { fetch: async (u: string, o?: unknown) => (seen.push(`${u} ${o}`), new Response('{"ok":true}')) }
+const visit = (method: string) => status.fetch(new Request('https://status.test/api/data/settings?x=1', { method, headers: { Cookie: 'a=b' } }), { SITE: SITE_BINDING })
+ok('status page: passes on health and nothing the visitor sent', (await visit('GET')).status === 200 && seen.join() === 'https://site/api/health undefined')
+await visit('GET')
+ok('status page: repeat visits do not reach the site', seen.length === 1)
+ok('status page: refuses writes', (await visit('PUT')).status === 405)
+const fresh = (await load('worker/status.ts', '2')).default
+ok('status page: a dead site is a failure', (await fresh.fetch(new Request('https://status.test/'), { SITE: { fetch: async () => { throw new Error('down') } } })).status === 503)
 
 console.error = quiet
 certs.close()

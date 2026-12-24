@@ -1,0 +1,31 @@
+name: Site watch
+
+# GitHub emails the repo owner when a scheduled run fails, and it keeps running
+# when the site itself is down. 17 minutes after the site's own checks
+# (HEALTH_CRON in worker/health.ts). A fork should delete this or change the
+# two addresses.
+on:
+  schedule:
+    - cron: '47 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The site says it is healthy
+        run: |
+          code=$(curl -sS --retry 3 --retry-all-errors --retry-delay 20 -m 30 -o body -w '%{http_code}' https://chess-status.meetdanielbaba.com) || true
+          cat body && echo || true
+          if [ "$code" != 200 ]; then echo "::error::Chess Master has a problem: $(cat body 2>/dev/null || echo 'no answer')"; exit 1; fi
+      - name: The login page is still in front of the site
+        if: always()
+        run: |
+          to=$(curl -sS --retry 3 --retry-all-errors --retry-delay 20 -m 30 -o /dev/null -w '%{redirect_url}' https://chess.meetdanielbaba.com) || true
+          case "$to" in
+            https://*.cloudflareaccess.com/*) echo "yes" ;;
+            *) echo "::error::Chess Master is not sending visitors to the login page"; exit 1 ;;
+          esac

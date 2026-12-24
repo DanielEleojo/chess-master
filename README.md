@@ -64,16 +64,27 @@ card, book-departure detection, the accuracy and move-taxonomy math, the fact
 layer, and the coach's recommendation ladder. The six that need a live server
 or the Stockfish worker stay in the browser view.
 
+## When something breaks
+
+Every 6 hours the Worker tests itself: it asks the coach for a real reply and
+checks that the login keys can be read. It also remembers a crashed request.
+A second, tiny Worker (`worker/status.ts`) shows the result publicly, with no
+account details, because the site itself is behind a login. A scheduled GitHub
+workflow (`watch.yml`) reads it and fails if anything is wrong, or if the login
+page has gone, and GitHub emails the repo owner about a failed run. GitHub
+pauses scheduled workflows in a public repo after 60 days without a commit.
+
 ## Deploying your own
 
 The committed Cloudflare config is wired to one account. Nothing in it is
-secret, but a fork has five values to replace in `wrangler.jsonc`:
+secret, but a fork has these to replace, in `wrangler.jsonc` unless it says otherwise:
 
 1. `wrangler kv namespace create DATA` → paste the id over `kv_namespaces[0].id`
 2. Replace or delete the `routes` custom domain
 3. Generate your own VAPID pair for Web Push — public half into `vars`, private half via `wrangler secret put VAPID_PRIVATE_JWK`
 4. Point `VAPID_SUBJECT` at your own contact address
 5. Set `ACCESS_TEAM` and `ACCESS_AUD` to your own Cloudflare Access application, or set `ACCESS_TEAM` to `""` to run without a login
+6. The status page's address in `wrangler.status.jsonc`, and both addresses in `.github/workflows/watch.yml`
 
 **With Cloudflare Access** in front, an account is the email in Access's signed
 token, which the Worker verifies itself. **Without it**, a visitor's first save

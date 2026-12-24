@@ -43,6 +43,13 @@ function accessKeys(team: string): JWTVerifyGetKey {
   return keys
 }
 
+// For the health check: can this team's login keys be fetched right now?
+export async function accessKeysUp(env: Env): Promise<boolean> {
+  if (!env.ACCESS_TEAM) return true // running without a login
+  const r = await fetch(`${env.ACCESS_TEAM}/cdn-cgi/access/certs`, { signal: AbortSignal.timeout(10_000) })
+  return r.ok && !!((await r.json()) as { keys?: unknown[] }).keys?.length
+}
+
 // 'bad' = a token came but isn't good. That is refused outright: quietly
 // handing over an empty anonymous account would look like lost data.
 async function accessEmail(request: Request, env: Env): Promise<string | null | 'bad'> {
@@ -103,4 +110,5 @@ export async function endSession(request: Request, env: Env): Promise<string> {
   return cookieHeader('', 0)
 }
 
-export const isAccount = (prefix: string) => `${prefix}/` !== SESSION_PREFIX
+// Top-level KV names that belong to the server, not to a person.
+export const isAccount = (prefix: string) => prefix !== 'session' && prefix !== 'health'

@@ -10,7 +10,7 @@
     "test:worker": "tsx scripts/test-worker.ts",
     "check": "wrangler types && tsc && tsc -p tsconfig.worker.json",
     "build": "vite build",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy && wrangler deploy -c wrangler.status.jsonc"
   },
   "dependencies": {
     "@fontsource-variable/libre-franklin": "^5.3.1",

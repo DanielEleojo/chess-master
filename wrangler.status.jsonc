@@ -1,0 +1,11 @@
+{
+  // The public status page for the site in wrangler.jsonc. See worker/status.ts.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "chess-master-status",
+  "main": "./worker/status.ts",
+  "compatibility_date": "2026-05-01",
+  "services": [{ "binding": "SITE", "service": "chess-master" }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "chess-status.meetdanielbaba.com", "custom_domain": true }]
+}
