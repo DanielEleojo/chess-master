@@ -3,7 +3,7 @@
 // Daniel reacts to prose quality: the knob is this prompt, not the model.
 // Routed through the Worker's /api/coach (Workers AI) rather than a direct
 // browser->Ollama call — that only worked when both shared Daniel's laptop.
-export const MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8'
+export const MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct'
 
 // ponytail: session-only prose cache — regeneration keeps prompt tweaks visible;
 // persist into analysis.json if the wait ever annoys.

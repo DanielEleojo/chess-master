@@ -18,7 +18,7 @@ const NAME_RE = /^(archives\/)?[\w-]+$/
 // which broke once the site left Daniel's laptop. Workers AI is reachable
 // from anywhere the deployed site is. GET is a cheap liveness ping for the
 // selftest — it doesn't spend an inference call.
-const COACH_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8'
+const COACH_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct'
 
 const PROMPT_MAX = 4000 // characters; the app's own prompts run to about 1,500
 
@@ -34,7 +34,7 @@ async function coachRoute(caller: Caller | null, request: Request, env: Env): Pr
     return new Response('too many coach requests, try again in a minute', { status: 429, headers: { 'Retry-After': '60' } })
   try {
     const out = (await env.AI.run(COACH_MODEL, {
-      prompt,
+      messages: [{ role: 'user', content: prompt }],
       max_tokens: 200,
       temperature: 0.6,
     })) as { response?: string }
