@@ -25,6 +25,7 @@ Design rule that shaped everything: **the LLM never decides, it only narrates.**
 | **Line Drill** | Repertoire sequences (Italian / Caro-Kann / Slav systems) drilled with graded misses — a first-ever miss is never punished in stats |
 | **Trap Cards** | Single-position quizzes: find the punishing move against junk openings I actually face |
 | **Puzzles** | Tactics ≤2 of my moves deep — lichess CC0 puzzles tagged to my systems, mixed with my own flagged mistakes |
+| **Play a line** | The computer plays the other side of a repertoire line, or your side while you face it; when the line ends, or you leave it, Stockfish plays on |
 | **Spar** | Engine sparring at calibrated strength |
 | **Analysis** | Game review with coach narration on flagged moves and book-departure detection (which ply left my repertoire, and who left it) |
 | **Next Rung** | Milestone ladder from my real rating toward the next target — progress measured from synced games, not vibes |

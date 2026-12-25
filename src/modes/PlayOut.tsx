@@ -112,7 +112,7 @@ export function PlayOut({ skill, setup, history, onExit }: {
     <>
       <ModeHead title={setup.name} sub={`${skill.name}: ${setup.goal} this against full-strength Stockfish`} onExit={onExit} />
       <div className="play">
-        <Board size={520} onReady={(api) => (cg.current = api)} onMove={onMove} />
+        <div><Board onReady={(api) => (cg.current = api)} onMove={onMove} /></div>
         <div className="side lesson">
           <p className="lede">{setup.tip}</p>
           <div className={'feedback' + (end ? (end.good ? ' good' : ' bad') : '')} role="status">

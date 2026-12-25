@@ -7,6 +7,7 @@
 // round-trip, the Stockfish worker, the coach ping) stay in the mode as
 // liveChecks() — they can't be honest here.
 
+import { bookMove, follow, lineOver, surprise, type Spot } from './playline'
 import { Chess } from 'chess.js'
 import { parseGames, type Line } from './pgn'
 import { applyExtension, tailGrace } from './extend'
@@ -26,7 +27,7 @@ import type { Analysis, FullGame, Tag } from './analyze'
 import { openingGaps } from './discover'
 import { stepLine, type LessonFile } from './lessons'
 import { ORDER, finishLesson, nextSkill, progress, recordSkill } from './mastery'
-import { allNodes, buildBook, exits, label, lineState, openingSans, trapsFor, walkGame } from './book'
+import { allNodes, buildBook, exits, label, lineState, openingSans, transposer, trapsFor, walkGame } from './book'
 import { LINKS, SKILLS, neighbours, skillById, skillCards } from './skills'
 
 /** The parsed seed data every check runs against — the app loads it over HTTP,
@@ -134,9 +135,9 @@ export function runChecks({ lines, traps, tactics, learn, lessons }: Seeds): Che
   const lost = mk('b', 'timeout', 'win')
   const drew = mk('c', 'stalemate', 'stalemate')
   ok('sync diff finds only unseen uuids', newGames([won], [won, lost]).map((g) => g.uuid).join() === 'b')
-  ok('sync toast: win', describeGame(won, ME) === 'You won vs Opp · rapid')
-  ok('sync toast: loss', describeGame(lost, ME) === 'You lost vs Opp · rapid')
-  ok('sync toast: draw', describeGame(drew, ME) === 'You drew vs Opp · rapid')
+  ok('sync toast: win', describeGame(won, ME) === 'You won vs Opp, rapid')
+  ok('sync toast: loss', describeGame(lost, ME) === 'You lost vs Opp, rapid')
+  ok('sync toast: draw', describeGame(drew, ME) === 'You drew vs Opp, rapid')
   ok('month key is UTC YYYY-MM', /^\d{4}-\d{2}$/.test(monthKey(new Date())))
 
   // analysis: book walk (ticket 016 — the left-book signal 003 feeds on)
@@ -433,7 +434,7 @@ export function runChecks({ lines, traps, tactics, learn, lessons }: Seeds): Che
     'tactics cards are 1-2 moves for him (no veryLong grinds)',
     tactics.every((c) => Math.ceil((c.line.moves.length - c.start) / 2) <= 2),
   )
-  const bCard = blunderCard(mkA({ uuid: 'g1', desc: 'You lost vs X · rapid' }), {
+  const bCard = blunderCard(mkA({ uuid: 'g1', desc: 'You lost vs X, rapid' }), {
     ply: 10, san: 'Qd5', fen: 'r1bqkbnr/pppp1pp1/2n4p/8/2B1P3/2p2N2/PP3PPP/RNBQK2R w KQkq - 0 6',
     best: 'e1g1', bestSan: 'O-O', pvSan: ['O-O', 'Nf6'], punishSan: [], swingCp: 104, severity: 'mistake',
   })!
@@ -483,7 +484,7 @@ export function runChecks({ lines, traps, tactics, learn, lessons }: Seeds): Che
   )
   ok(
     'spar: being mated reads as a loss',
-    describeGame(sg, ME) === 'You lost vs Rookie · sparring' && gameParts(sg, ME).mark === '0',
+    describeGame(sg, ME) === 'You lost vs Rookie, sparring' && gameParts(sg, ME).mark === '0',
   )
   const spBack = new Chess()
   spBack.loadPgn(sg.pgn)
@@ -529,6 +530,42 @@ export function runChecks({ lines, traps, tactics, learn, lessons }: Seeds): Che
     ok('book: another move order into a book position stays in the book', moved.length === 1 && moved[0].san === 'Nf6' && moved[0].node.key === 'e4 c6 d4 d5 Nc3 dxe4 Nxe4')
     const caro = trapsFor(buildBook(lines.filter((l) => l.system === 'Caro-Kann')), traps).map((t) => t.name)
     ok(`book: traps go to the opening they start in (${caro.length} for the Caro-Kann)`, caro.length === 3 && caro.every((n) => n.includes('Caro-Kann')))
+  }
+
+  // play a line: the book answers until the line ends, whichever way it is entered
+  for (const sys of [...new Set(lines.map((l) => l.system))]) {
+    const own = lines.filter((l) => l.system === sys)
+    const root = buildBook(own)
+    const transpose = transposer(root)
+    const whole = own.every((line) => {
+      let spot: Spot = { at: root, line }
+      const c = new Chess()
+      while (!lineOver(spot)) {
+        const m = bookMove(spot)
+        if (!m) return false
+        c.move(m.san)
+        spot = follow(spot, m.san, transpose)!
+        if (spot.line !== line) return false
+      }
+      return c.fen() === line.moves.at(-1)!.after
+    })
+    ok(`play a line ${sys}: the book plays every line to its end`, whole)
+  }
+  {
+    const own = lines.filter((l) => l.system === 'Caro-Kann')
+    const root = buildBook(own)
+    const transpose = transposer(root)
+    const go = (line: Line, sans: string[]) =>
+      sans.reduce<Spot | null>((s, san) => s && follow(s, san, transpose, () => 0), { at: root, line })
+    const exchange = own.find((l) => l.name.includes('Exchange'))!
+    ok('play a line: a move the book lacks leaves it', go(exchange, ['e4', 'c6', 'd4', 'e6']) === null)
+    const turned = go(exchange, ['e4', 'c6', 'd4', 'd5', 'e5'])
+    ok('play a line: another book move switches to its line', !!turned && turned.line.name.includes('Advance') && bookMove(turned)?.san === 'Bf5')
+    const round = go(exchange, ['e4', 'c6', 'Nc3', 'd5', 'd4'])
+    ok('play a line: another move order stays in the book', !!round && !!bookMove(round))
+    const worn = Object.fromEntries(own.map((l, i) => [l.name, { seen: 9, missed: i < 3 ? 5 : 0 }]))
+    const drawn = new Set(Array.from({ length: 60 }, () => surprise(own, worn).name))
+    ok('play a line: a surprise comes from the weakest lines', drawn.size > 1 && [...drawn].every((n) => own.slice(0, 3).some((l) => l.name === n)))
   }
 
   // the skills

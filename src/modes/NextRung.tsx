@@ -76,7 +76,7 @@ export function NextRung({
       for (const g of last) if (fresh(storeRef.current.games[g.uuid])) have[g.uuid] = storeRef.current.games[g.uuid]
       setGames(last)
       setDone(have)
-    })().catch(() => setErr('Could not load archives — is npm run dev serving /api/data?'))
+    })().catch(() => setErr('Your games didn’t load. Check your connection, then reload the page.'))
     return () => engRef.current?.quit()
   }, [ms])
 
@@ -131,7 +131,7 @@ export function NextRung({
         saveAnalyses(storeRef.current)
         setDone((s) => ({ ...s, [g.uuid]: a }))
       } catch {
-        setErr('The engine gave up on one game — the report covers the rest.')
+        setErr('One game couldn’t be checked. The report covers the rest.')
       }
     }
     setBusy(null)
@@ -139,10 +139,10 @@ export function NextRung({
 
   const pace =
     !ms || ms.trend === 0
-      ? `flat over your last ${TREND_N}`
+      ? `Level over your last ${TREND_N} games`
       : ms.trend > 0
-        ? `+${ms.trend} last ${TREND_N} — about ${Math.ceil(((ms.next - ms.rating) / ms.trend) * TREND_N)} games at this pace`
-        : `${ms.trend} last ${TREND_N} — the pace has to turn first`
+        ? `Up ${ms.trend} over your last ${TREND_N}: about ${Math.ceil(((ms.next - ms.rating) / ms.trend) * TREND_N)} games at this pace`
+        : `Down ${-ms.trend} over your last ${TREND_N} games`
 
   return (
     <>
@@ -150,10 +150,10 @@ export function NextRung({
         title="Next rung"
         sub={
           ms
-            ? `your last ${SCAN_N} rated ${ms.timeClass} games, measured against ${against}`
-            : 'no rated games synced yet'
+            ? `Your last ${SCAN_N} rated ${ms.timeClass} games, measured against ${against}`
+            : 'No rated games yet'
         }
-        right={games.length ? <span className="badge">{scanned.length}/{games.length} scanned</span> : undefined}
+        right={games.length ? <p className="level"><small>{scanned.length} of {games.length} checked</small></p> : undefined}
         onExit={onExit}
       />
       {ms && (
@@ -170,25 +170,22 @@ export function NextRung({
       {err && <p className="bad">{err}</p>}
       {rep && (
         <div className="coachcard">
-          <span className="coachmark" aria-hidden="true">
-            ?
-          </span>
           <p className="coachprose">
             {prose ||
               (rep.gaps.length
                 ? rep.gaps[0].detail
-                : `nothing in these ${rep.n} games is below ${against} standard — the gap is games played, not skill`)}
+                : `Nothing in these ${rep.n} games is below ${against} standard. Keep playing.`)}
           </p>
           {against !== ms!.next && rep.gaps.length > 0 && (
             <span className="tiny dim">
-              these {rep.n} games already clear {ms!.next} — this is what {against} takes
+              These {rep.n} games already clear {ms!.next}, so this is what {against} takes.
             </span>
           )}
         </div>
       )}
       {rep && rep.met.length > 0 && (
         <p className="tiny dim">
-          already at {against} pace: {rep.met.map((g) => `${LABEL[g.key]} ${g.mine} (${g.want})`).join(' · ')}
+          Already at {against} standard: {rep.met.map((g) => `${LABEL[g.key]} ${g.mine} (${g.want})`).join(', ')}.
         </p>
       )}
       {rep && (
@@ -207,15 +204,14 @@ export function NextRung({
       )}
       {busy ? (
         <p className="dim">
-          scanning game {busy.k} of {busy.of} — position {busy.done}/{busy.total}…
+          Checking game {busy.k} of {busy.of}, position {busy.done} of {busy.total}…
         </p>
       ) : missing.length ? (
-        <button className="coachgo" onClick={scan}>
-          Scan the {missing.length} unanalyzed game{missing.length === 1 ? '' : 's'} (~
-          {Math.ceil((missing.length * 80 * MOVE_MS) / 1000)}s) →
+        <button className="primary" onClick={scan}>
+          Check {missing.length} game{missing.length === 1 ? '' : 's'}, about {Math.ceil((missing.length * 80 * MOVE_MS) / 60000)} min
         </button>
       ) : games.length === 0 ? (
-        <p className="dim">no rated games in the archives yet</p>
+        <p className="dim">Play a rated game on chess.com and it will show up here.</p>
       ) : null}
     </>
   )

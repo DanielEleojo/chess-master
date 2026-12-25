@@ -83,12 +83,12 @@ function fmtEval(cp: number): string {
 }
 
 function bookSentence(b: BookInfo | null): string {
-  if (!b) return 'Never in your repertoire — no line matched from move 1.'
+  if (!b) return 'This opening isn’t in your repertoire.'
   const mvNo = b.leftAtPly === null ? 0 : Math.floor(b.leftAtPly / 2) + 1
-  if (b.leftAtPly === null) return `In book the whole way on “${b.line}”.`
+  if (b.leftAtPly === null) return `You stayed in your book the whole way: “${b.line}”.`
   return b.by === 'me'
-    ? `You left “${b.line}” at move ${mvNo} — repertoire wanted ${b.expectedSan}.`
-    : `Opponent left “${b.line}” at move ${mvNo} — on your own from there.`
+    ? `You left “${b.line}” at move ${mvNo}. Your book plays ${b.expectedSan}.`
+    : `Your opponent left “${b.line}” at move ${mvNo}.`
 }
 
 // chess.com's eval graph: white's share of the win% fills from the bottom,
@@ -230,37 +230,37 @@ function CoachNote({
       <div style={{ marginTop: 4 }}>{prose ?? facts.join(' ')}</div>
       <div className="tiny dim" style={{ marginTop: 4 }}>
         {waiting
-          ? 'coach voice thinking…'
+          ? 'The coach is writing…'
           : prose
-            ? 'coach voice'
-            : 'coach voice offline — facts only'}
+            ? ''
+            : 'The coach is unavailable, so these are the plain facts.'}
       </div>
       <div style={{ display: 'flex', gap: 12, marginTop: 4, flexWrap: 'wrap' }}>
         <button className="tiny" onClick={() => onPlayLine(bl.pvSan)}>
-          ▶ watch the right plan
+          Watch the better plan
         </button>
         {bl.punishSan.length > 0 && (
           <button className="tiny" onClick={() => onPlayLine([bl.san, ...bl.punishSan])}>
-            ▶ watch the punishment
+            Watch the punishment
           </button>
         )}
         <button className="tiny" onClick={onToggleRetry}>
-          {retryOn ? 'close retry' : 'retry this move'}
+          {retryOn ? 'Stop retrying' : 'Try this move again'}
         </button>
         {!genericOnly && (
           <button className="tiny" onClick={showIdea}>
-            what's the idea here?
+            What’s the idea here?
           </button>
         )}
       </div>
       {retryOn && retry === null && (
-        <div className="tiny dim">find the better move on the board</div>
+        <div className="tiny dim">Find the better move on the board.</div>
       )}
-      {retry === 'busy' && <div className="tiny dim">engine checking your move…</div>}
+      {retry === 'busy' && <div className="tiny dim">Checking your move…</div>}
       {retry !== null && typeof retry === 'object' && (
         <div className={'whynot ' + (retry.ok ? 'good' : 'bad')}>{retry.text}</div>
       )}
-      {idea === 'busy' && <div className="tiny dim">coach voice thinking…</div>}
+      {idea === 'busy' && <div className="tiny dim">The coach is writing…</div>}
       {idea !== null && typeof idea === 'string' && <div className="whynot">{idea}</div>}
     </div>
   )
@@ -310,7 +310,7 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
       setUnseen(new Set(st.unseen ?? []))
       setAnalyzed(new Set(Object.keys(storeRef.current.games)))
       setLoaded(true)
-    })().catch(() => setErr('Could not load archives — is npm run dev serving /api/data?'))
+    })().catch(() => setErr('Your games didn’t load. Check your connection, then reload the page.'))
     return () => engRef.current?.quit()
   }, [])
 
@@ -355,7 +355,7 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
         setP(a.blunders[0]?.ply ?? 0)
         void markSeen(g.uuid)
       })
-      .catch(() => setErr('Analysis failed on this game — engine or PGN hiccup.'))
+      .catch(() => setErr('This game couldn’t be analysed. Go back and try it again.'))
       .finally(() => setProgress(null))
   }
 
@@ -560,7 +560,7 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
       evals: [...head.evals.slice(0, vi + 1), null as number | null],
     }
     setAuto(false)
-    setVa({ ...cut, note: 'engine thinking…' })
+    setVa({ ...cut, note: 'Checking that move…' })
     setVi(cut.sans.length)
     const gen = genRef.current
     const eng = (engRef.current ??= startEngine())
@@ -571,7 +571,7 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
     const d = my(prev) - my(cpW) // what the move cost its mover
     const verdict =
       d >= 250
-        ? `loses ${(d / 100).toFixed(1)} — a blunder`
+        ? `loses ${(d / 100).toFixed(1)} and is a blunder`
         : d >= 90
           ? `loses ${(d / 100).toFixed(1)}`
           : d >= 40
@@ -587,7 +587,7 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
         fens: [...cut.fens, t2.c.fen()],
         // the reply is the engine's own line, so its eval carries over
         evals: [...cut.evals.slice(0, -1), cpW, cpW],
-        note: `${mv.san} ${verdict} (${fmtEval(cpW)}). Engine answers ${t2.mv.san}${cont.length ? ` — likely ${cont.join(' ')}` : ''}. Your move.`,
+        note: `${mv.san} ${verdict} (${fmtEval(cpW)}). Engine answers ${t2.mv.san}${cont.length ? `, likely then ${cont.join(' ')}` : ''}. Your move.`,
       })
       setVi(cut.sans.length + 1)
     } else {
@@ -606,7 +606,7 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
     const { c: cA, mv } = t
     const uci = mv.from + mv.to + (mv.promotion ?? '')
     if (uci === bl.best) {
-      setRetry({ ok: true, text: `✓ ${mv.san} — the engine's move. That was the position.` })
+      setRetry({ ok: true, text: `${mv.san} is the best move here.` })
       return
     }
     setRetry('busy')
@@ -617,9 +617,9 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
     // both evals are opponent-to-move; negate for the mover's view
     const short = -a.cp < -b.cp - RETRY_CP ? -b.cp - -a.cp : 0
     if (!short) {
-      setRetry({ ok: true, text: `✓ ${mv.san} holds — within ${RETRY_CP}cp of ${bl.bestSan}.` })
+      setRetry({ ok: true, text: `${mv.san} is about as good as ${bl.bestSan}.` })
     } else {
-      setRetry({ ok: false, text: `✗ ${mv.san} still loses ${(short / 100).toFixed(1)} vs ${bl.bestSan} — try again.` })
+      setRetry({ ok: false, text: `${mv.san} still costs ${(short / 100).toFixed(1)} pawns. Try again.` })
       // snap the board back for the next attempt
       const pos = new Chess(bl.fen)
       cg.current?.set({
@@ -647,12 +647,12 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
       <>
         <ModeHead
           title="Game analysis"
-          sub={`${games.length} games — your archives and your sparring · pick one, the engine flags the damage`}
+          sub={`${games.length} games. Pick one and Stockfish finds the moves that cost you.`}
           onExit={onExit}
-          right={unseen.size > 0 ? <span className="badge">{unseen.size} new</span> : undefined}
+          right={unseen.size > 0 ? <p className="level"><small>{unseen.size} new</small></p> : undefined}
         />
         <div className="analysis">
-          {!loaded && <div className="dim">loading archives…</div>}
+          {!loaded && <div className="dim">Loading your games…</div>}
           <div className="gamelist">
             {games.map((g) => {
               const { meWhite, opp, cls, mark } = gameParts(g, user)
@@ -666,8 +666,8 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
                     {meWhite ? '○' : '●'} {opp}
                   </span>
                   <span className="tc">{g.time_class}</span>
-                  {unseen.has(g.uuid) && <span className="badge">new</span>}
-                  {analyzed.has(g.uuid) && <span className="badge gold">✓ analyzed</span>}
+                  {unseen.has(g.uuid) && <span className="tc">New</span>}
+                  {analyzed.has(g.uuid) && <span className="tc earned">Analysed</span>}
                 </button>
               )
             })}
@@ -691,17 +691,16 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
   const mistakeCount = (analysis?.blunders.length ?? 0) - blunderCount
   return (
     <>
-      <ModeHead title="Game analysis" onExit={onExit} />
+      <ModeHead
+        title="Game analysis"
+        sub={`${analysis?.desc ?? describeGame(sel, user)}, ${new Date(sel.end_time * 1000).toLocaleDateString()}`}
+        onExit={() => (setSel(null), setAnalysis(null))}
+      />
       <div className="analysis ccr">
-        <div className="meta">
-          <button onClick={() => (setSel(null), setAnalysis(null))}>← games</button>
-          <b>{analysis?.desc ?? describeGame(sel, user)}</b>
-          <span className="dim">{new Date(sel.end_time * 1000).toLocaleDateString()}</span>
-        </div>
         {progress && (
           <div className="card">
             <div className="sub">
-              analyzing… {progress.done}/{progress.total} positions
+              Checking position {progress.done} of {progress.total}
             </div>
             <div className="progress">
               <div style={{ width: `${(100 * progress.done) / progress.total}%` }} />
@@ -716,45 +715,45 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
                 <div className={'evalbar' + (analysis.color === 'b' ? ' flip' : '')}>
                   <div className="wfill" style={{ height: `${winPct(shownEval)}%` }} />
                 </div>
-                <Board size={446} onReady={(api) => (cg.current = api)} onMove={retryOn ? tryRetry : exploreMove} />
+                <Board onReady={(api) => (cg.current = api)} onMove={retryOn ? tryRetry : exploreMove} />
               </div>
               {va && (
                 <div className="varbar">
                   <button className="tiny" onClick={exitVar}>
-                    ✕ game
+                    Back to the game
                   </button>
                   <span className="vmoves">
                     {va.sans.map((s, i) => (
-                      <span
+                      <button
                         key={i}
                         className={'mv' + (i + 1 === vi ? ' cur' : '')}
                         onClick={() => (setAuto(false), setVi(i + 1))}
                       >
                         {vNum(i)}
                         {s}
-                      </span>
+                      </button>
                     ))}
                   </span>
                   <button className="tiny" onClick={() => (setAuto(false), setVi(Math.max(0, vi - 1)))}>
-                    ◀
+                    Back
                   </button>
                   <button
                     className="tiny"
                     onClick={() => (setAuto(false), setVi(Math.min(va.sans.length, vi + 1)))}
                   >
-                    ▶
+                    Forward
                   </button>
                 </div>
               )}
               {va?.note && <div className="varnote">{va.note}</div>}
               <div className="boardfoot">
-                <b>eval {fmtEval(shownEval)}</b>
+                <b>{fmtEval(shownEval)}</b>
                 {!va && p > 0 && analysis.judged[p - 1] && (
                   <span className={'tglabel tg-' + analysis.judged[p - 1].tag}>
-                    {moves[p - 1].san} — {analysis.judged[p - 1].tag}
+                    {moves[p - 1].san}, {analysis.judged[p - 1].tag}
                   </span>
                 )}
-                <span>{va ? '← → steps the line · move a piece to branch' : '← → or click a move · move a piece to explore'}</span>
+                <span>{va ? 'Arrow keys step through this line. Move a piece to branch off.' : 'Arrow keys step through the game. Move a piece to try something else.'}</span>
               </div>
             </div>
             <div className="side">
@@ -763,26 +762,29 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
                 <EvalGraph a={analysis} p={p} onSeek={setP} />
               </div>
               <div className="panel">
-                <div
+                <button
                   className={analysis.book?.by === 'me' ? 'bl bad' : 'bl'}
+                  disabled={analysis.book?.leftAtPly == null}
                   onClick={() => analysis.book?.leftAtPly != null && setP(analysis.book.leftAtPly)}
                 >
                   {bookSentence(analysis.book)}
-                </div>
+                </button>
                 <div className="sub" style={{ marginTop: 6 }}>
                   {analysis.blunders.length === 0
-                    ? 'No swings flagged — clean game at this depth.'
-                    : `${blunderCount} blunder${blunderCount === 1 ? '' : 's'} · ${mistakeCount} mistake${mistakeCount === 1 ? '' : 's'} — click to jump:`}
+                    ? 'No mistakes found in this game.'
+                    : `${blunderCount} blunder${blunderCount === 1 ? '' : 's'}, ${mistakeCount} mistake${mistakeCount === 1 ? '' : 's'}. Pick one to see it:`}
                 </div>
                 <ul className="misslist">
                   {analysis.blunders.map((b) => (
-                    <li key={b.ply} className="bl" onClick={() => setP(b.ply)}>
-                      move {Math.floor(b.ply / 2) + 1}: {b.san}
-                      {GLYPH[analysis.judged[b.ply]?.tag] ?? '?'} — better {b.bestSan} (−
+                    <li key={b.ply}>
+                      <button className="bl" onClick={() => setP(b.ply)}>
+                      Move {Math.floor(b.ply / 2) + 1}: {b.san}
+                      {GLYPH[analysis.judged[b.ply]?.tag] ?? '?'}. Better: {b.bestSan} (−
                       {(b.swingCp / 100).toFixed(1)})
                       {b.pvSan.length > 1 && (
                         <span className="dim"> because {b.pvSan.join(' ')}</span>
                       )}
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -806,16 +808,16 @@ export function Analysis({ lines, user, onExit }: { lines: Line[]; user: string;
                   const jd = analysis.judged[j]
                   const f = flagOf(j)
                   return (
-                    <span
+                    <button
                       key={j}
                       className={'mv' + (j + 1 === p ? ' cur' : '') + (jd ? ' tg-' + jd.tag : '')}
-                      title={jd ? `${jd.tag} · ${jd.acc.toFixed(1)}%` : undefined}
+                      title={jd ? `${jd.tag}, ${jd.acc.toFixed(1)}%` : undefined}
                       onClick={() => setP(f ? j : j + 1)}
                     >
                       {m.color === 'w' ? `${j / 2 + 1}.` : ''}
                       {m.san}
                       {jd ? (GLYPH[jd.tag] ?? '') : ''}
-                    </span>
+                    </button>
                   )
                 })}
               </div>

@@ -150,14 +150,14 @@ export function LineDrill({
     // answer is discipline, not tactics
     if (swing < 30)
       facts = [
-        `${w.tried.san} isn't losing by the engine — but drilling means one answer: ${w.exp.san}.${w.cmt ? ' ' + w.cmt : ''}`,
+        `${w.tried.san} isn't a losing move, but your book has one answer here: ${w.exp.san}.${w.cmt ? ' ' + w.cmt : ''}`,
       ]
-    setWhy({ text: facts.join(' '), tag: 'coach voice thinking…' })
+    setWhy({ text: facts.join(' '), tag: 'The coach is writing…' })
     const ctx = `While drilling the repertoire line "${w.name}" as ${w.as}, he tried ${w.tried.san}; the repertoire move is ${w.exp.san}.${w.cmt ? ` The line's note on ${w.exp.san}: "${w.cmt}"` : ''}`
     const prose = await coachSay(`drill:${w.fen}:${w.tried.san}`, ctx, facts)
     if (whyCtx.current !== w) return
-    if (prose) setWhy({ text: prose, tag: 'coach voice' })
-    else setWhy({ text: facts.join(' '), tag: 'coach voice offline — facts only' })
+    if (prose) setWhy({ text: prose, tag: '' })
+    else setWhy({ text: facts.join(' '), tag: 'The coach is unavailable, so these are the plain facts.' })
   }
 
   // Show, don't tell (requested): a repeated miss used to just draw a static
@@ -198,7 +198,7 @@ export function LineDrill({
     }
     bump(history.lines, line.name, missed)
     saveHistory(history)
-    setPrompt({ text: 'Line complete ✓', cls: 'good' })
+    setPrompt({ text: 'Line complete.', cls: 'good' })
     paint()
     later(650, nextLine)
   }
@@ -221,7 +221,7 @@ export function LineDrill({
       syncBoard(cg.current!, s.drill.chess, s.drill.uc, false, s.lm)
       beep(true)
       const cmt = line.comments[r.exp.after]
-      setCoach(cmt ? `✓ ${r.exp.san} — ${cmt}` : '')
+      setCoach(cmt ? `${r.exp.san}: ${cmt}` : '')
       setPrompt({ text: 'Your move.', cls: '' })
       whyCtx.current = null
       setWhy(null)
@@ -253,13 +253,13 @@ export function LineDrill({
         setCoach(
           cmt
             ? `Not ${got}. Remember: ${cmt}`
-            : `Not ${got}. Hint: it's a ${PIECE[r.exp.piece]} move — think about what the ${line.system} wants here.`,
+            : `Not ${got}. Hint: it's a ${PIECE[r.exp.piece]} move. Think about what the ${line.system} wants here.`,
         )
-        setPrompt({ text: '✗ streak reset — try again', cls: 'bad' })
+        setPrompt({ text: 'Not that one. Try again.', cls: 'bad' })
         syncBoard(cg.current!, s.drill.chess, s.drill.uc, true, s.lm)
       } else {
-        setCoach(cmt ? `It's ${r.exp.san} — ${cmt}` : `It's ${r.exp.san}. Watch, then play it.`)
-        setPrompt({ text: '✗ this line comes back soon', cls: 'bad' })
+        setCoach(cmt ? `It's ${r.exp.san}: ${cmt}` : `It's ${r.exp.san}. Watch, then play it.`)
+        setPrompt({ text: 'This line comes back soon.', cls: 'bad' })
         demoExpected(r.exp)
       }
     }
@@ -295,32 +295,33 @@ export function LineDrill({
     <>
       <ModeHead
         title="Line drill"
-        sub="endless streak · a miss shows you why and comes back"
+        sub="Play your side from memory. A miss is explained, then the line comes back."
         onExit={onExit}
       />
       <div className="play">
         <div>
           <div ref={wrap}>
-            <Board size={470} onReady={(api) => (cg.current = api)} onMove={onMove} />
+            <Board onReady={(api) => (cg.current = api)} onMove={onMove} />
           </div>
           <div className="boardfoot">
             {cur && (
               <>
-                <b>{cur.name}</b> <span className="badge">{cur.system}</span>{' '}
-                <span className="badge">you are {cur.trainAs}</span>
-                {missedBadge && <span className="badge bad">back for revenge</span>}
+                <b>{cur.name}</b> <span>You are {cur.trainAs}.</span>
+                {missedBadge && <span className="bad">Missed earlier, so it’s back.</span>}
               </>
             )}
           </div>
         </div>
         <div className="side">
-          <div className="streakbox">
-            <div key={streak} className={'streakN pulse' + (streak ? '' : ' zero')}>
-              {streak}
+          <dl className="tally">
+            <div>
+              <dt>Streak</dt>
+              <dd key={streak} className={streak ? 'pulse earned' : ''}>{streak}</dd>
             </div>
-            <div className="dim">streak</div>
-            <div className="dim">best {best}</div>
-          </div>
+            <div><dt>Best</dt><dd>{best}</dd></div>
+            <div><dt>Lines</dt><dd>{totals.linesDone}</dd></div>
+            <div><dt>Right</dt><dd>{totals.tries ? `${acc}%` : 'None yet'}</dd></div>
+          </dl>
           {/* feedback sits at board height — the answer lands where the eye is */}
           <div className={'feedback ' + prompt.cls}>
             <div className={'prompt ' + prompt.cls}>{prompt.text}</div>
@@ -328,14 +329,14 @@ export function LineDrill({
             {learnText && <div className="learnnote">{learnText}</div>}
             {why === 'offer' && (
               <button className="tiny" onClick={explainMiss}>
-                why not my move?
+                Why not my move?
               </button>
             )}
-            {why === 'busy' && <div className="tiny dim">engine checking your move…</div>}
+            {why === 'busy' && <div className="tiny dim">Checking your move…</div>}
             {why !== null && typeof why === 'object' && (
               <div className="whynot">
                 {why.text}
-                <div className="tiny dim">{why.tag}</div>
+                {why.tag && <div className="tiny dim">{why.tag}</div>}
               </div>
             )}
           </div>
@@ -348,33 +349,29 @@ export function LineDrill({
                   {n.missed && (
                     <>
                       {' '}
-                      <span className="badge bad">missed</span>
+                      <span className="bad">missed</span>
                     </>
                   )}
                 </li>
               ))}
             </ol>
           </div>
-          <div className="panel dim">
-            {totals.linesDone} lines · {totals.ok}/{totals.tries} moves · {acc}% accuracy
-          </div>
           <button onClick={endSession}>End session</button>
         </div>
         {over && (
           <div className="overlay">
-            <div className="card">
-              <h2>Session over</h2>
+            <div className="card" role="dialog" aria-modal="true" aria-labelledby="drill-over">
+              <h2 id="drill-over">Session over</h2>
               <p>
-                {totals.linesDone} lines · {totals.ok}/{totals.tries} moves · best streak{' '}
-                <b style={{ color: 'var(--gold)' }}>{best}</b>
+                {totals.linesDone} line{totals.linesDone === 1 ? '' : 's'}, {totals.ok} of {totals.tries} moves right, best streak {best}.
               </p>
               <p className="dim">
                 {st.current.missedNames.size
                   ? 'Missed: ' + [...st.current.missedNames].join(', ')
-                  : 'Nothing missed. Machine.'}
+                  : 'You missed nothing.'}
               </p>
-              <button className="primary" onClick={onExit}>
-                Home
+              <button className="primary" autoFocus onClick={onExit}>
+                Done
               </button>
             </div>
           </div>

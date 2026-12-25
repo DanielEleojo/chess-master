@@ -84,10 +84,7 @@ export function CoachCard({
   if (!pick)
     return (
       <div className="coachcard">
-        <span className="coachmark" aria-hidden="true">
-          ?
-        </span>
-        <span className="tiny dim">looking at your games…</span>
+        <span className="tiny dim">Looking at your games…</span>
       </div>
     )
 
@@ -100,7 +97,7 @@ export function CoachCard({
       // ponytail: the repertoire is fetched once at boot — reload re-seeds everything
       location.reload()
     } catch {
-      setErr('Could not write the extension — is npm run dev serving /api?')
+      setErr('That didn’t save. Check your connection and try again.')
     }
   }
   const dismiss = () => {
@@ -119,10 +116,6 @@ export function CoachCard({
 
   return (
     <div className="coachcard">
-      {/* the annotator's mark — a coach's red pen on the move worth looking at */}
-      <span className="coachmark" aria-hidden="true">
-        ?
-      </span>
       {/* without Ollama the pick's own evidence is the coach's voice — the note
           is never left blank next to its mark */}
       <p className="coachprose">{prose || pick.evidence[0]}</p>
@@ -140,18 +133,18 @@ export function CoachCard({
             <div className="coachprose">
               <b>{pick.title}:</b> {fmtPlies(pick.ext.ply, proposal)}
             </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-              <button className="coachgo" onClick={accept}>
-                Add to repertoire ✓
+            <div className="acts inline">
+              <button className="primary" onClick={accept}>
+                Add to repertoire
               </button>
               <button onClick={dismiss}>Not now</button>
             </div>
           </div>
         ) : (
-          <div className="tiny dim">engine preparing the new moves…</div>
+          <div className="tiny dim">Working out the new moves…</div>
         )
       ) : (
-        <button className="coachgo" onClick={() => onGo(pick.mode, pick.focusLine, pick.ownOnly)}>
+        <button className="primary" onClick={() => onGo(pick.mode, pick.focusLine, pick.ownOnly)}>
           {pick.title}
         </button>
       )}

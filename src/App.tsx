@@ -28,21 +28,24 @@ import { Games } from './modes/Games'
 import { NextRung } from './modes/NextRung'
 import { Selftest } from './modes/Selftest'
 import { Discover } from './modes/Discover'
+import { PlayLine } from './modes/PlayLine'
+import { SiteNav } from './components/SiteNav'
 
 const SELFTEST = new URLSearchParams(location.search).has('selftest')
 // pages a mode was opened from, and so goes back to
 const isHub = (route: string) => /^(|games|skill\/.*)$/.test(route)
 type Toast = { id: number; text: string }
 
-// "last synced Xs ago" — home screen only, no spinners (006)
+// when his games were last fetched — home screen only, no spinners (006)
 function LastSynced({ at }: { at: number }) {
   const [, force] = useState(0)
   useEffect(() => {
-    const t = setInterval(() => force((n) => n + 1), 5000)
+    const t = setInterval(() => force((n) => n + 1), 30000)
     return () => clearInterval(t)
   }, [])
-  if (!at) return <span>syncing…</span>
-  return <span>synced {Math.max(0, Math.round((Date.now() - at) / 1000))}s ago</span>
+  if (!at) return <>fetching your games</>
+  const min = Math.floor((Date.now() - at) / 60000)
+  return <>games checked {min < 1 ? 'just now' : `${min} min ago`}</>
 }
 
 export default function App() {
@@ -174,6 +177,8 @@ export default function App() {
   }
   const exit = () => go(hub.current)
 
+  const [page, arg = '', arg2 = ''] = route.split('/')
+
   // Toasts float over every mode — non-blocking, stay until clicked (006)
   const toastStack = (
     <div className="toasts">
@@ -183,19 +188,18 @@ export default function App() {
           className="toast"
           onClick={() => setToasts((ts) => ts.filter((x) => x.id !== t.id))}
         >
-          {t.text} <span className="dim">✕</span>
+          {t.text} <span className="dim">Dismiss</span>
         </button>
       ))}
     </div>
   )
   const wrap = (view: ReactNode) => (
     <>
-      {view}
+      <SiteNav page={page} />
+      <main>{view}</main>
       {toastStack}
     </>
   )
-
-  const [page, arg = '', arg2 = ''] = route.split('/')
   const skill = skillById(arg)
   if (SELFTEST)
     return wrap(<Selftest lines={lines} traps={traps} tactics={tactics} learn={learn} lessons={lessons} />)
@@ -226,6 +230,10 @@ export default function App() {
   if (page === 'spar') return wrap(<Spar lines={lines} user={chessUser} onExit={exit} />)
   if (page === 'nextrung')
     return wrap(<NextRung lines={lines} ms={ms} user={chessUser} onGo={goPick} onExit={exit} />)
+  if (page === 'play' && lines.length)
+    return wrap(
+      <PlayLine key={route} lines={lines} history={h} learn={learn} user={chessUser} first={arg ? lines[+arg] : undefined} onOpen={open} onExit={exit} />,
+    )
   if (page === 'discover') return wrap(<Discover lines={lines} user={chessUser} onExit={exit} />)
   if (page === 'games')
     return wrap(
@@ -240,6 +248,7 @@ export default function App() {
         key={route}
         skill={skill}
         prog={states[skill.id]}
+        all={lines}
         lines={systemLines(skill.system)}
         traps={traps}
         games={games}
@@ -270,12 +279,10 @@ export default function App() {
     <div className="home">
       <header className="title">
         <div>
-          <h1>Chess Master</h1>
-          <p className="lede">
-            {ms ? `You are ${ms.rating} in ${ms.timeClass}. The next stop is ${ms.next}.` : 'Learn an idea, practise it, then find it in your own games.'}
-          </p>
+          <h1>{ms ? `You are ${ms.rating} in ${ms.timeClass}. The next stop is ${ms.next}.` : 'Learn an idea, practise it, then find it in your own games.'}</h1>
           <p className="who">
-            {mastered} of {SKILLS.length} ideas mastered. {chessUser && <>Playing as {chessUser}, <LastSynced at={syncedAt} />.</>}
+            {mastered} of {SKILLS.length} ideas mastered.
+            {chessUser && <> Playing as {chessUser}, <LastSynced at={syncedAt} />.</>}
           </p>
         </div>
         <CoachCard history={h} unseen={unseenN} lines={lines} ms={ms} onGo={goPick} />
@@ -290,7 +297,6 @@ export default function App() {
         <span>
           Ideas drawn from Capablanca, Chernev, Fischer and Rozman, taught here in our own words and positions.
         </span>
-        <a className="tiny" href="?selftest=1">Selftest</a>
         {pushable && (
           <button className="tiny" onClick={() => void subscribeToPush().then((ok) => ok && setPushable(false))}>
             Notify me if I go quiet

@@ -164,7 +164,7 @@ export function Lesson({ skill, steps, history, onExit }: {
       <ModeHead title={skill.name} sub={`Step ${i + 1} of ${steps.length}`} onExit={onExit} />
       <div className="play">
         <div ref={wrap}>
-          <Board size={520} onReady={(api) => (cg.current = api)} onMove={onMove} />
+          <Board onReady={(api) => (cg.current = api)} onMove={onMove} />
         </div>
         <div className="side lesson">
           <div className="dots" aria-hidden="true">

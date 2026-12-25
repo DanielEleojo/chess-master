@@ -19,7 +19,9 @@
   --gold: var(--brass); /* the older modes' name for the accent */
   --walnut: #4a2c1a; /* board frame */
   --on-board: #2a170b; /* coordinates, printed on the wood */
-  --r: 2px;
+  --r: 3px;
+  /* a board and its frame always fit the screen with the page heading above */
+  --board-size: clamp(260px, calc(100dvh - 236px), 600px);
   --text: 'Cormorant Garamond', Garamond, Georgia, serif;
   --ui: 'Libre Franklin Variable', 'Franklin Gothic Book', Arial, sans-serif;
   --mono: var(--ui); /* figures: always used with tabular-nums */
@@ -29,18 +31,16 @@
 * {
   box-sizing: border-box;
 }
+html {
+  overflow-y: scroll; /* so nothing shifts between short and long pages */
+}
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
   font:
-    15px/1.5 var(--ui);
+    16px/1.5 var(--ui);
   -webkit-font-smoothing: antialiased;
-}
-#root {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 28px 20px 64px;
 }
 h1,
 h2,
@@ -50,10 +50,6 @@ h3 {
   font-weight: 600;
   font-variant-numeric: lining-nums;
   line-height: 1.1;
-}
-h1 {
-  font-size: clamp(44px, 7vw, 76px);
-  line-height: 0.95;
 }
 /* notation voice: anything countable is set in mono with tabular figures */
 .num {
@@ -70,7 +66,7 @@ h2 {
 }
 .sub {
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
 }
 .dim {
   color: var(--dim);
@@ -84,24 +80,6 @@ h2 {
 .center {
   text-align: center;
   padding: 80px 0;
-}
-button,
-select {
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  padding: 8px 14px;
-  font: inherit;
-  cursor: pointer;
-  transition:
-    border-color 0.12s,
-    background 0.12s,
-    transform 0.12s;
-}
-select {
-  padding: 7px 28px 7px 10px;
-  text-overflow: ellipsis;
 }
 button:hover:not(:disabled),
 select:hover {
@@ -130,24 +108,6 @@ button.primary:hover:not(:disabled) {
   background: var(--brass-up);
   border-color: transparent;
 }
-.badge {
-  display: inline-block;
-  background: var(--raise);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 1px 9px;
-  font-size: 12px;
-  color: var(--dim);
-  white-space: nowrap;
-}
-.badge.bad {
-  color: var(--red);
-  border-color: #f2b09a66;
-}
-.badge.gold {
-  color: var(--gold);
-  border-color: #d9b37c66;
-}
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -164,18 +124,6 @@ button.primary:hover:not(:disabled) {
 }
 .prompt.bad {
   color: var(--red);
-}
-.coach {
-  background: var(--panel);
-  border-left: 3px solid var(--gold);
-  padding: 10px 12px;
-  border-radius: 0 8px 8px 0;
-  min-height: 44px;
-  font-size: 14px;
-  max-width: 470px;
-}
-.coach:empty {
-  visibility: hidden;
 }
 .shake {
   animation: shake 0.3s;
@@ -204,7 +152,7 @@ button.primary:hover:not(:disabled) {
 }
 pre {
   white-space: pre-wrap;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* Solid squares in a walnut frame. */
@@ -222,15 +170,12 @@ cg-container,
     0 0 0 9px #7a5233,
     0 14px 34px #0007;
 }
-.play > div:first-child {
-  padding: 9px;
-}
 .play + .ledger {
   margin-top: 24px;
 }
 .cg-wrap coords {
   font-family: var(--ui);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   opacity: 1;
 }
@@ -280,27 +225,6 @@ cg-board square.move-dest:hover {
   height: auto;
 }
 
-/* shared top bar: one back button per mode, instead of a stray Home in a sidebar */
-.modehead {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 20px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-.modehead h2 {
-  margin: 0;
-}
-.modehead .back {
-  padding: 6px 12px;
-  font-size: 16px;
-  line-height: 1;
-  color: var(--dim);
-}
-.modehead .grow {
-  flex: 1;
-}
 
 /* the signature: the milestone ladder drawn to scale, every rung from his
    next stop to master. His marker sits where the rating actually puts it. */
@@ -324,7 +248,7 @@ cg-board square.move-dest:hover {
 }
 .climbnow .trend {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--gold);
 }
 .climbnow .trend.down {
@@ -365,7 +289,7 @@ cg-board square.move-dest:hover {
   transform: translateX(-50%);
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--faint);
   white-space: nowrap;
 }
@@ -387,7 +311,7 @@ cg-board square.move-dest:hover {
   top: 24px;
   transform: translateX(-50%);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--faint);
   white-space: nowrap;
 }
@@ -439,16 +363,19 @@ cg-board square.move-dest:hover {
   align-items: center;
   gap: 8px;
 }
+.row .what::first-letter {
+  text-transform: uppercase;
+}
 .row .what {
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
   flex: 1;
 }
 /* the stat line: numbers in brass mono, words dim — reads at a glance */
 .stat {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--faint);
   white-space: nowrap;
 }
@@ -474,7 +401,7 @@ cg-board square.move-dest:hover {
 }
 .tiny {
   color: var(--faint);
-  font-size: 12.5px;
+  font-size: 14px;
   text-decoration: none;
 }
 a.tiny:hover {
@@ -499,73 +426,11 @@ button.tiny:hover {
   color: var(--faint);
 }
 
-/* coach says (018) — an annotator's note on the sheet. The red-pen "?" in the
-   gutter is how a coach marks the move worth looking at; no pill, no gradient. */
-.coachcard {
-  display: grid;
-  grid-template-columns: 34px 1fr;
-  gap: 4px 12px;
-  padding: 0;
-  text-align: left;
-}
-.coachmark {
-  grid-row: 1 / span 4;
-  font-family: var(--mono);
-  font-size: 34px;
-  line-height: 0.72;
-  font-weight: 700;
-  color: var(--red);
-  user-select: none;
-}
-.coachcard > *:not(.coachmark) {
-  grid-column: 2;
-}
-.coachprose {
-  margin: 0;
-  font: 500 23px/1.35 var(--text);
-  font-variant-numeric: lining-nums;
-  max-width: 62ch;
-}
-.coachwhy {
-  margin: 2px 0 0;
-  padding-left: 15px;
-  list-style: none;
-}
-.coachwhy li::before {
-  content: "— ";
-}
-.coachgo {
-  justify-self: start;
-  margin-top: 12px;
-  background: var(--gold);
-  color: var(--panel);
-  border: 1px solid transparent;
-  border-radius: var(--r);
-  padding: 7px 14px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.coachgo:hover {
-  background: var(--brass-up);
-  border-color: transparent;
-}
 
 /* Every board mode shares one shell: the board on the left, and beside it the
    rail carrying what the position is, what the coach says, and where the
    session stands. Feedback used to sit *under* the board — 500px below where
    the eye already is after a move. */
-.play {
-  display: grid;
-  grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-@media (max-width: 940px) {
-  .play {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 /* under the board: the notation that got us here, and nothing else */
 .boardfoot {
   margin-top: 20px;
@@ -574,7 +439,7 @@ button.tiny:hover {
   gap: 8px;
   flex-wrap: wrap;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 14px;
   color: var(--dim);
 }
 .boardfoot b {
@@ -617,18 +482,6 @@ button.tiny:hover {
   min-height: 0;
   font-size: 14px;
 }
-/* inside the rail the coach line is plain text — .feedback already carries the
-   left rule, so the standalone .coach chrome would double it */
-.feedback .coach {
-  background: none;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  min-height: 0;
-  max-width: none;
-  font-size: 14px;
-  line-height: 1.5;
-}
 /* the flex column would stretch this to full width and centre its label */
 .feedback .tiny {
   align-self: flex-start;
@@ -636,31 +489,11 @@ button.tiny:hover {
 .whynot {
   border-top: 1px solid var(--line);
   padding-top: 8px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-.streakbox {
-  text-align: center;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  padding: 16px 14px;
-}
-.streakN {
-  font-family: var(--mono);
-  font-size: 72px;
-  font-weight: 600;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  color: var(--gold);
-  font-variant-numeric: tabular-nums;
-}
-/* brass is earned — a streak of nothing hasn't been */
-.streakN.zero {
-  color: var(--faint);
 }
 .panel {
   background: var(--panel);
@@ -671,7 +504,7 @@ button.tiny:hover {
 }
 .panel > b:first-child {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--dim);
   font-weight: 600;
   margin-bottom: 6px;
@@ -683,21 +516,11 @@ button.tiny:hover {
 .panel li {
   margin: 3px 0;
 }
-/* Learn mode (030/032) — text-only, no board. Same panel chrome as the rail. */
-.learnbriefs {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.learnbriefs p {
-  margin: 0;
-  line-height: 1.55;
-}
 /* the longer Learn teaching text, always expanded beside the why-comment (032) */
 .learnnote {
   border-top: 1px solid var(--line);
   padding-top: 8px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--dim);
 }
@@ -752,23 +575,11 @@ button.tiny:hover {
   letter-spacing: -0.03em;
   margin-bottom: 4px;
 }
-/* sparring's pre-game screen: pick a rung, pick a start, play */
-.setup {
-  max-width: 560px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  align-items: center;
-}
-.setup > .panel {
-  width: 100%;
-}
 .meta {
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--dim);
   flex-wrap: wrap;
 }
@@ -824,7 +635,7 @@ button.tiny:hover {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   color: var(--faint);
-  font-size: 12.5px;
+  font-size: 14px;
   min-width: 76px;
 }
 .gamerow .score {
@@ -851,27 +662,15 @@ button.tiny:hover {
 }
 .gamerow .tc {
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--faint);
 }
 .movelist {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 6px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
-}
-.mv {
-  cursor: pointer;
-  padding: 0 3px;
-  border-radius: 4px;
-}
-.mv:hover {
-  background: var(--raise);
-}
-.mv.cur {
-  background: var(--raise);
-  outline: 1px solid var(--gold);
 }
 .progress {
   height: 6px;
@@ -884,12 +683,6 @@ button.tiny:hover {
   height: 100%;
   background: var(--gold);
   transition: width 0.2s;
-}
-.bl {
-  cursor: pointer;
-}
-.bl:hover {
-  text-decoration: underline;
 }
 
 /* Game review (035): chess.com's badge names and colours, darkened so they read
@@ -959,7 +752,7 @@ button.tiny:hover {
 /* review header: opening, the two accuracies, badge counts */
 .opening {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   margin-bottom: 6px;
 }
 .accrow {
@@ -971,7 +764,7 @@ button.tiny:hover {
   background: var(--raise);
   border-radius: var(--r);
   padding: 4px 10px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .accbox b {
   font-size: 15px;
@@ -989,7 +782,7 @@ button.tiny:hover {
 }
 .tagtable {
   margin-top: 8px;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .tagrow {
   display: grid;
@@ -1016,7 +809,7 @@ button.tiny:hover {
   gap: 6px;
   flex-wrap: wrap;
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .varbar .vmoves {
   flex: 1;
@@ -1025,43 +818,12 @@ button.tiny:hover {
   gap: 2px 8px;
   font-weight: 600;
 }
-.varbar .mv {
-  cursor: pointer;
-  padding: 0 3px;
-  border-radius: 3px;
-}
-.varbar .mv.cur {
-  background: var(--green);
-  color: var(--panel);
-}
 .varnote {
   margin-top: 6px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
 }
 
-/* Sparring ladder (014) — rungs as a list you climb, beaten ones struck out */
-.rung {
-  display: block;
-  width: 100%;
-  text-align: left;
-  margin-top: 6px;
-  padding: 9px 12px;
-}
-.rung.on {
-  border-color: var(--gold);
-  background: var(--panel);
-}
-.rung.beaten {
-  opacity: 0.4;
-}
-.rung .rname {
-  font-weight: 600;
-}
-.rung .rknobs {
-  color: var(--faint);
-  font-size: 12.5px;
-}
 
 /* Sync toasts (015) — non-blocking corner stack, click to dismiss */
 .toasts {
@@ -1081,7 +843,7 @@ button.tiny:hover {
   border-radius: var(--r);
   padding: 8px 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   text-align: left;
 }
@@ -1099,36 +861,6 @@ button.tiny:hover {
   font-size: 14px;
 }
 
-/* home: one deep band, edge to edge: the title, then what the coach would do */
-.title {
-  display: grid;
-  justify-items: center;
-  gap: 22px;
-  margin-top: -28px;
-  padding: 44px 0 38px;
-  background: var(--deep);
-  text-align: center;
-  box-shadow: 0 0 0 100vmax var(--deep);
-  clip-path: inset(0 -100vmax 1px);
-}
-.title h1 {
-  margin-bottom: 12px;
-  font-size: clamp(54px, 9vw, 104px);
-}
-.title .coachcard {
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  text-align: center;
-}
-.title .coachmark {
-  display: none;
-}
-.title .coachcard > * {
-  grid-column: 1;
-}
-.title .coachgo {
-  justify-self: center;
-}
 
 /* Every idea by name, beside one board that shows whichever is under the
    pointer or has the focus. */
@@ -1150,11 +882,6 @@ button.tiny:hover {
 }
 .stage .diagram {
   margin: 9px;
-}
-.stagename {
-  display: block;
-  margin: 30px 0 4px;
-  font: 600 40px/1.05 var(--text);
 }
 .stageblurb {
   display: block;
@@ -1198,7 +925,7 @@ button.tiny:hover {
 .ideastate {
   flex: none;
   color: var(--dim);
-  font-size: 13px;
+  font-size: 14px;
 }
 .idea.mastered .ideastate {
   color: var(--green);
@@ -1206,13 +933,6 @@ button.tiny:hover {
 .idea.next .ideastate {
   color: var(--red);
   font-weight: 600;
-}
-.yours {
-  width: 100%;
-  padding: 13px 16px;
-  border-color: var(--brass);
-  background: none;
-  text-align: left;
 }
 @media (max-width: 1000px) {
   .ideas {
@@ -1256,13 +976,13 @@ button.tiny:hover {
 .exit small {
   display: block;
   color: var(--faint);
-  font-size: 13px;
+  font-size: 14px;
 }
 .booknote {
   min-height: 190px;
   padding-top: 18px;
 }
-.booknote h3 {
+.booknote h2 {
   font-size: 27px;
 }
 .booknote p {
@@ -1315,7 +1035,7 @@ button.tiny:hover {
 .lineend {
   padding: 3px 5px 7px;
   color: var(--dim);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .lineend.on,
 .lineend:hover:not(:disabled) {
@@ -1382,7 +1102,7 @@ button.tiny:hover {
   font: 500 20px/1.4 var(--text);
   font-variant-numeric: lining-nums;
 }
-.briefs h3,
+.briefs h2,
 .linkhead {
   font-size: 27px;
 }
@@ -1455,5 +1175,540 @@ button.tiny:hover {
   .skillpage .diagram {
     max-width: 240px;
     width: 100%;
+  }
+}
+
+/* page frame and the way around */
+#root {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px 72px;
+}
+h1 {
+  font-size: 40px;
+  line-height: 1.05;
+}
+.sitenav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 64px;
+  background: var(--deep);
+  box-shadow: 0 0 0 100vmax var(--deep);
+  clip-path: inset(0 -100vmax);
+}
+.sitenav a {
+  color: var(--dim);
+  text-decoration: none;
+}
+.sitenav a:hover {
+  color: var(--ink);
+}
+.sitenav .brand {
+  color: var(--ink);
+  font: 600 27px/1 var(--text);
+}
+.sitenav nav {
+  display: flex;
+  gap: 32px;
+  height: 100%;
+}
+.sitenav nav a {
+  display: flex;
+  align-items: center;
+  border-block: 2px solid transparent;
+}
+.sitenav nav a[aria-current] {
+  border-bottom-color: var(--brass);
+  color: var(--ink);
+}
+.modehead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 26px 0 24px;
+}
+.modehead h1,
+.modehead p {
+  margin: 0;
+}
+.modehead .sub {
+  margin-top: 4px;
+  font-size: 16px;
+}
+.modehead .back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  padding: 0;
+  color: var(--dim);
+}
+.modehead .grow {
+  flex: 1;
+  min-width: 0;
+}
+.level {
+  text-align: right;
+}
+.level b {
+  color: var(--brass);
+}
+.level small {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+}
+
+/* controls */
+button,
+select {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+button.primary {
+  background: var(--brass);
+  color: var(--deep);
+}
+button.big {
+  min-height: 48px;
+  font-size: 17px;
+}
+select {
+  width: 100%;
+  padding-right: 38px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23bccabf' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  text-overflow: ellipsis;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.field select {
+  font-size: 16px;
+}
+.choices {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choices legend {
+  padding: 0 0 6px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.choices > div {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.choices.inline > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  min-height: 38px;
+  padding: 6px 14px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.choice + .choice {
+  border-top: 1px solid var(--line);
+}
+.inline .choice {
+  justify-content: center;
+  text-align: center;
+}
+.inline .choice + .choice {
+  border-top: 0;
+  border-left: 1px solid var(--line);
+}
+/* the whole row is the control, so the dot itself stays out of sight */
+.choice input {
+  position: absolute;
+  opacity: 0;
+}
+.choicetext {
+  flex: 1;
+}
+.choicetext small {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+}
+.choiceend {
+  color: var(--dim);
+  font-size: 14px;
+}
+.choice:hover {
+  background: var(--raise);
+}
+.choice:has(:checked) {
+  background: var(--raise);
+  box-shadow: inset 3px 0 var(--brass);
+}
+.inline .choice:has(:checked) {
+  box-shadow: inset 0 -3px var(--brass);
+}
+.choice:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+.choice.off {
+  color: var(--faint);
+  cursor: default;
+  background: none;
+}
+
+/* a board, and beside it whatever the position needs said */
+.play {
+  display: grid;
+  grid-template-columns: minmax(0, calc(var(--board-size) + 18px)) minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.play > div:first-child {
+  padding: 9px;
+}
+.board {
+  width: 100%;
+  max-width: var(--board-size);
+  aspect-ratio: 1;
+}
+.side {
+  gap: 16px;
+  max-width: 520px;
+  padding-top: 1px;
+}
+.book > div:last-child {
+  min-width: 0;
+}
+.boardfoot {
+  margin: 20px 0 0;
+  font-size: 15px;
+}
+.feedback {
+  padding: 14px 18px;
+  border-left-width: 3px;
+}
+.feedback .prompt {
+  font-size: 18px;
+}
+.feedback p {
+  margin: 0;
+}
+.feedback .coach:empty {
+  display: none;
+}
+.panel h2 {
+  font-size: 24px;
+}
+.panel p {
+  margin: 0;
+}
+.panel {
+  font-size: 15px;
+}
+.reveal summary {
+  color: var(--dim);
+  cursor: pointer;
+}
+.reveal p {
+  margin: 8px 0 0;
+}
+.tally {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 0;
+  border-block: 1px solid var(--line);
+}
+.tally > div {
+  padding: 10px 0;
+}
+.tally dt {
+  color: var(--dim);
+  font-size: 14px;
+}
+.tally dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.earned,
+.tally .earned {
+  color: var(--brass);
+}
+.tally .pulse {
+  width: fit-content;
+}
+.scoresheet {
+  max-height: 190px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font-size: 15px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+.scoresheet li {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr;
+  padding: 4px 14px;
+}
+.scoresheet li:nth-child(even) {
+  background: var(--panel);
+}
+.scoresheet .no {
+  color: var(--faint);
+}
+.scoresheet .inbook {
+  color: var(--brass-up);
+}
+.setup {
+  display: grid;
+  gap: 18px;
+  max-width: 600px;
+}
+.setup .sub {
+  margin: -8px 0 0;
+}
+.scorecard b.good,
+.scorecard b.bad {
+  display: inline-block;
+  width: 4.2em;
+}
+
+/* moves and mistakes you can go to: text to look at, buttons to use */
+.mv,
+.bl {
+  min-height: 0;
+  padding: 2px 5px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.mv {
+  font-size: 15px;
+}
+.bl {
+  padding: 3px 0;
+}
+.mv:hover:not(:disabled) {
+  background: var(--raise);
+}
+.bl:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+.bl:disabled {
+  opacity: 1;
+}
+.mv.cur,
+.mv.cur:hover:not(:disabled) {
+  background: var(--brass);
+  color: var(--deep);
+}
+.ccr .mv.cur {
+  color: var(--deep);
+}
+button.tiny,
+.lineend,
+.idea {
+  min-height: 0;
+}
+
+/* without the ladder under it, the rating is just a line of text */
+.climb:not(:has(.rail)) {
+  padding: 0 0 8px;
+  border: 0;
+}
+/* rows beside a board: the numbers drop to a line of their own */
+.play .ledger {
+  margin: 0;
+}
+.play .row {
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.play .row .name {
+  min-width: 0;
+}
+.play .row .stat {
+  width: 100%;
+  white-space: normal;
+}
+.panel .misslist {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.panel .misslist li + li {
+  margin-top: 6px;
+}
+
+/* what the coach would do next */
+.coachcard {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.coachprose {
+  margin: 0;
+  max-width: 34em;
+  font: 500 23px/1.35 var(--text);
+  font-variant-numeric: lining-nums;
+}
+.coachwhy {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.coachcard button {
+  margin-top: 10px;
+}
+
+/* home */
+.title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 64px;
+  align-items: center;
+  padding: 36px 0 44px;
+  background: var(--deep);
+  box-shadow: 0 0 0 100vmax var(--deep);
+  clip-path: inset(0 -100vmax);
+}
+.title h1 {
+  margin: 0;
+  max-width: 12em;
+  font-size: clamp(38px, 4.6vw, 58px);
+  line-height: 1;
+  text-wrap: balance;
+}
+.title .who {
+  margin-top: 16px;
+}
+.title .coachcard {
+  margin: 0;
+  padding-left: 32px;
+  border-left: 1px solid var(--rule);
+}
+.stagename {
+  display: block;
+  margin: 26px 0 4px;
+  font: 600 36px/1.05 var(--text);
+}
+.doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.doors button {
+  padding: 14px 18px;
+  text-align: left;
+}
+.doors button b,
+.doors button span {
+  display: block;
+}
+.doors button span {
+  color: var(--dim);
+  font-size: 14px;
+}
+@media (max-width: 940px) {
+  .play {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .side {
+    max-width: none;
+  }
+}
+@media (max-width: 760px) {
+  #root {
+    padding: 0 16px calc(96px + env(safe-area-inset-bottom));
+  }
+  h1 {
+    font-size: 32px;
+  }
+  button:not(.tiny, .mv, .bl, .lineend, .idea),
+  select,
+  .choice {
+    min-height: 44px;
+  }
+  .sitenav {
+    height: 52px;
+    margin: 0 -16px;
+    padding: 0 16px;
+    box-shadow: none;
+    clip-path: none;
+  }
+  .sitenav nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    gap: 0;
+    height: auto;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--deep);
+  }
+  .sitenav nav a {
+    flex: 1 1 auto;
+    justify-content: center;
+    height: 56px;
+    font-size: 15px;
+  }
+  .sitenav nav a[aria-current] {
+    border-block-color: var(--brass) transparent;
+  }
+  .title {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding: 22px 0 30px;
+  }
+  .title .coachcard {
+    padding: 22px 0 0;
+    border: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .doors {
+    grid-template-columns: 1fr;
+  }
+  .modehead {
+    padding: 18px 0;
+  }
+  .modehead .sub {
+    font-size: 15px;
+  }
+  .toasts {
+    bottom: calc(72px + env(safe-area-inset-bottom));
   }
 }

@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Chess } from 'chess.js'
 import type { Api } from 'chessground/api'
 import { Board, syncBoard } from '../components/Board'
+import { Choices } from '../components/Choices'
 import { ModeHead } from '../components/ModeHead'
+import { MoveInput } from '../components/MoveInput'
+import { MoveList } from '../components/MoveList'
 import { startEngine, type Engine } from '../lib/engine'
-import { RUNGS, WINS_TO_CLIMB, type Weak } from '../lib/spar'
+import { RUNGS, WINS_TO_CLIMB } from '../lib/spar'
 import { saveSparGame, sparGame } from '../lib/analyze'
 import { beep } from '../lib/fx'
 import { sanUpto } from '../lib/drill'
@@ -16,11 +19,6 @@ import type { Line } from '../lib/pgn'
 // ordering defends scholar's mate on one node. Daniel still lost to the floor, so
 // 002's MultiPV softmax is now the dial: search wide enough to *have* candidates,
 // then pick sloppily among them. `temp` (centipawns) is the sloppiness.
-const knobs = (r: Weak) =>
-  r.temp === 0
-    ? `${r.nodes} nodes · always best`
-    : `${r.nodes} nodes · top ${r.multipv}, ±${r.temp}cp sloppy`
-
 const mmss = (ms: number) =>
   Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0')
 
@@ -78,9 +76,9 @@ export function Spar({ lines, user, onExit }: { lines: Line[]; user: string; onE
     s.over = c.isCheckmate()
       ? won
         ? 'Checkmate. You won.'
-        : 'Checkmate — it got you.'
+        : 'Checkmate. The computer won.'
       : c.isStalemate()
-        ? 'Stalemate — draw.'
+        ? 'Draw by stalemate.'
         : 'Draw.'
     if (won) promote()
     record(false)
@@ -113,15 +111,15 @@ export function Spar({ lines, user, onExit }: { lines: Line[]; user: string; onE
     const w = winsRef.current + 1
     if (w < WINS_TO_CLIMB) {
       setWins(w)
-      s.over += ` ${w}/${WINS_TO_CLIMB} against ${cur.name} — win once more and it retires.`
+      s.over += ` That is ${w} of ${WINS_TO_CLIMB} against ${cur.name}. One more moves you up.`
       return
     }
     const next = Math.min(RUNGS.length - 1, rungRef.current + 1)
     if (next === rungRef.current) {
-      s.over += ' Top rung — nothing above this one.'
+      s.over += ' There is no level above this one.'
       return
     }
-    s.over += ` ${cur.name} retired — you're on ${RUNGS[next].name} now.`
+    s.over += ` You have moved up to ${RUNGS[next].name}.`
     jumpTo(next)
   }
 
@@ -184,7 +182,7 @@ export function Spar({ lines, user, onExit }: { lines: Line[]; user: string; onE
     for (const m of line?.moves ?? []) s.chess.move(m.san)
     const last = line?.moves[line.moves.length - 1]
     s.lm = last ? [last.from, last.to] : null
-    s.book = line ? `${line.name} — ${sanUpto(line, line.moves.length)}` : ''
+    s.book = line ? `${line.name}: ${sanUpto(line, line.moves.length)}` : ''
     s.over = ''
     s.thinking = false
     s.clock = { w: 0, b: 0 }
@@ -211,81 +209,49 @@ export function Spar({ lines, user, onExit }: { lines: Line[]; user: string; onE
 
   useEffect(() => () => engRef.current?.quit(), [])
 
+  const level = (
+    <p className="level">
+      <b>{RUNGS[rung].name}</b>
+      <small>{wins} of {WINS_TO_CLIMB} wins to move up</small>
+    </p>
+  )
   if (!playing)
     return (
       <>
-        <ModeHead
-          title="Sparring"
-          sub="the ladder only goes up — beat a rung twice and it retires for good"
-          onExit={onExit}
-          right={
-            <span className="badge gold">
-              {RUNGS[rung].name} · {wins}/{WINS_TO_CLIMB}
-            </span>
-          }
-        />
+        <ModeHead title="Sparring" sub="Beat a level twice to move up. Levels only go up." onExit={onExit} right={level} />
         <div className="setup">
-            <div className="panel" style={{ width: '100%' }}>
-              <b>How strong?</b>
-              {RUNGS.map((r, i) => (
-                <button
-                  key={r.name}
-                  disabled={i < rung}
-                  className={'rung' + (i === rung ? ' on' : i < rung ? ' beaten' : '')}
-                  onClick={() => jumpTo(i)}
-                >
-                  <span className="rname">
-                    {i === rung ? '● ' : i < rung ? '✓ ' : '○ '}
-                    {r.name}
-                  </span>
-                  {i === rung && wins > 0 && (
-                    <span className="badge gold" style={{ marginLeft: 8 }}>
-                      {wins}/{WINS_TO_CLIMB}
-                    </span>
-                  )}
-                  <div className="rknobs">
-                    {i < rung ? 'beaten — retired' : r.blurb} · {knobs(r)}
-                  </div>
-                </button>
+          <Choices
+            legend="Strength"
+            options={RUNGS.map((r, i) => ({
+              value: i,
+              label: r.name,
+              note: r.blurb[0].toUpperCase() + r.blurb.slice(1),
+              end: i < rung ? 'Beaten' : i === rung && wins ? `${wins} of ${WINS_TO_CLIMB} wins` : '',
+              disabled: i < rung,
+            }))}
+            value={rung}
+            onPick={jumpTo}
+          />
+          <p className="sub">You can jump ahead, but not back down, and a jump starts the win count again.</p>
+          <label className="field">
+            Start from
+            <select value={lineIdx} onChange={(e) => setLineIdx(+e.target.value)}>
+              <option value={-1}>The first move</option>
+              {lines.map((l) => (
+                <option key={l.idx} value={l.idx}>The end of {l.name} (you are {l.trainAs})</option>
               ))}
-              <div className="tiny" style={{ marginTop: 10 }}>
-                The low rungs play sloppily on purpose — they see the good move and pick a worse
-                one. Jumping ahead is allowed; there is no way back down, and a jump resets the
-                count.
-              </div>
-            </div>
-            <div className="panel" style={{ width: '100%' }}>
-              <b>Start from</b>
-              <select
-                style={{ display: 'block', width: '100%' }}
-                value={lineIdx}
-                onChange={(e) => setLineIdx(+e.target.value)}
-              >
-                <option value={-1}>Fresh game</option>
-                {lines.map((l) => (
-                  <option key={l.idx} value={l.idx}>
-                    {l.system}: {l.name} (you are {l.trainAs})
-                  </option>
-                ))}
-              </select>
-              {lineIdx < 0 ? (
-                <div style={{ marginTop: 8, display: 'flex', gap: 8 }}>
-                  {(['w', 'b', 'r'] as const).map((c) => (
-                    <button key={c} onClick={() => setPick(c)}>
-                      {c === pick ? '● ' : '○ '}
-                      {c === 'w' ? 'White' : c === 'b' ? 'Black' : 'Random'}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="tiny" style={{ marginTop: 8 }}>
-                  the line gets played out first — you spar on from where the book ends
-                </div>
-              )}
-            </div>
-          <button className="primary" onClick={() => setPlaying(true)}>
-            Play {RUNGS[rung].name} →
-          </button>
+            </select>
+          </label>
+          {lineIdx < 0 && (
+            <Choices
+              inline
+              legend="Your colour"
+              options={[{ value: 'w', label: 'White' }, { value: 'b', label: 'Black' }, { value: 'r', label: 'Random' }]}
+              value={pick}
+              onPick={setPick}
+            />
+          )}
+          <button className="primary big" onClick={() => (setPlaying(true), scrollTo(0, 0))}>Play {RUNGS[rung].name}</button>
         </div>
       </>
     )
@@ -296,85 +262,36 @@ export function Spar({ lines, user, onExit }: { lines: Line[]; user: string; onE
   const el = { w: s.clock.w, b: s.clock.b }
   if (live) el[s.chess.turn()] += running
   const hist = s.chess.history()
+  const won = s.over.includes('You won')
   return (
     <>
-      <ModeHead
-        title="Sparring"
-        sub={s.book ? `from ${s.book}` : 'fresh game'}
-        onExit={onExit}
-        right={
-          <span className="badge gold">
-            {RUNGS[rung].name} · {wins}/{WINS_TO_CLIMB}
-          </span>
-        }
-      />
+      <ModeHead title="Sparring" sub={s.book ? `From ${s.book}` : 'From the first move'} onExit={onExit} right={level} />
       <div className="play">
         <div>
-          <Board size={470} onReady={(api) => (cg.current = api)} onMove={onMove} />
-          <div className="boardfoot">
-            <span className="badge">you are {s.my === 'w' ? 'White' : 'Black'}</span>
-          </div>
+          <Board onReady={(api) => (cg.current = api)} onMove={onMove} />
+          <p className="boardfoot">You are {s.my === 'w' ? 'White' : 'Black'}.</p>
         </div>
         <div className="side">
-          {/* the state of play sits at board height, like every other mode */}
-          <div
-            className={
-              'feedback ' + (s.over ? (s.over.includes('You won') ? 'good' : 'bad') : '')
-            }
-            style={{ minHeight: 0 }}
-          >
-            <div
-              className={'prompt ' + (s.over ? (s.over.includes('You won') ? 'good' : 'bad') : '')}
-            >
-              {s.over || (s.thinking ? 'thinking…' : 'Your move.')}
-            </div>
-            {s.over && hist.length >= 2 && (
-              <div className="tiny dim">saved — the coach reads it in Game analysis</div>
-            )}
+          <div className={'feedback ' + (s.over ? (won ? 'good' : 'bad') : '')} role="status">
+            <div className="prompt">{s.over || (s.thinking ? 'The computer is thinking…' : 'Your move.')}</div>
+            {s.over && hist.length >= 2 && <p>The game is saved with your others, ready to analyse.</p>}
           </div>
-          <div className="panel">
-            <b>Strength</b>
-            <select
-              style={{ display: 'block', width: '100%', marginTop: 6 }}
-              value={rung}
-              onChange={(e) => jumpTo(+e.target.value)}
-            >
-              {RUNGS.map((r, i) => (
-                <option key={r.name} value={i} disabled={i < rung}>
-                  {r.name} — {knobs(r)}
-                </option>
-              ))}
+          {live && <MoveInput fen={() => s.chess.fen()} disabled={s.thinking} onMove={onMove} />}
+          <dl className="tally">
+            <div><dt>Your time</dt><dd>{mmss(el[s.my])}</dd></div>
+            <div><dt>Computer</dt><dd>{mmss(el[s.my === 'w' ? 'b' : 'w'])}</dd></div>
+          </dl>
+          <MoveList sans={hist} />
+          <label className="field">
+            Strength
+            <select value={rung} onChange={(e) => jumpTo(+e.target.value)}>
+              {RUNGS.map((r, i) => <option key={r.name} value={i} disabled={i < rung}>{r.name}: {r.blurb}</option>)}
             </select>
-            <div className="tiny dim" style={{ marginTop: 6 }}>
-              {wins}/{WINS_TO_CLIMB} wins here — up only, mid-game included
-            </div>
+          </label>
+          <div className="acts inline">
+            <button className={live ? '' : 'primary'} onClick={() => setPlaying(false)}>New game</button>
+            {live && <button onClick={() => ((s.over = 'You resigned.'), record(true), repaint())}>Resign</button>}
           </div>
-          <div className="panel">
-            <b>Elapsed</b>
-            <div>
-              you {mmss(el[s.my])} · engine {mmss(el[s.my === 'w' ? 'b' : 'w'])}
-            </div>
-            <div className="tiny dim">no clock, nothing flags — say if you want one</div>
-          </div>
-          {hist.length > 0 && (
-            <div className="panel">
-              <div className="movelist">
-                {hist.map((m, i) => (
-                  <span key={i} className="mv">
-                    {i % 2 === 0 && <span className="dim">{i / 2 + 1}.</span>} {m}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-          {live && (
-            <button onClick={() => ((s.over = 'You resigned.'), record(true), repaint())}>
-              Resign
-            </button>
-          )}
-          <button className={live ? '' : 'primary'} onClick={() => setPlaying(false)}>
-            New game
-          </button>
         </div>
       </div>
     </>

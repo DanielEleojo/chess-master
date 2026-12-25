@@ -24,8 +24,7 @@ function Climb({ ms }: { ms: Milestone }) {
         <span className="eyebrow">{ms.timeClass}</span>
         {ms.trend !== 0 && (
           <span className={`trend${ms.trend < 0 ? ' down' : ''}`}>
-            {ms.trend > 0 ? '+' : ''}
-            {ms.trend} last 10 games
+            {ms.trend > 0 ? 'Up' : 'Down'} {Math.abs(ms.trend)} over your last 10 games
           </span>
         )}
       </div>
@@ -74,7 +73,7 @@ export function Games({ ms, unseen, analysed, own, rung, tactics, onOpen, onExit
   )
   return (
     <>
-      <ModeHead title="Your games" sub="Where the ideas get tested" onExit={onExit} />
+      <ModeHead title="Your games" sub="Your rating, your mistakes, and what to fix next" onExit={onExit} />
       {ms && <Climb ms={ms} />}
       <div className="ledger">
         {row('analysis', 'Game analysis', 'Stockfish checks your real games for mistakes',
@@ -83,8 +82,9 @@ export function Games({ ms, unseen, analysed, own, rung, tactics, onOpen, onExit
           ms ? <><b>{ms.next - ms.rating}</b> points to go</> : 'no rating yet')}
         {row('puzzles', 'Mixed tactics', 'Your own mistakes first, then puzzles from your openings',
           <><b>{own}</b> of yours, {tactics} more</>)}
+        {row('play', 'Play a line', 'The computer plays the other side of your opening, then the game goes on', '')}
         {row('spar', 'Sparring', 'Play a Stockfish weak enough to beat',
-          <>rung <b>{rung + 1}</b> of {RUNGS.length}, {RUNGS[rung].name.toLowerCase()}</>)}
+          <>level <b>{rung + 1}</b> of {RUNGS.length}, {RUNGS[rung].name.toLowerCase()}</>)}
         {row('discover', 'Openings to learn', 'Openings your games reach that you have no answer for', '')}
       </div>
     </>

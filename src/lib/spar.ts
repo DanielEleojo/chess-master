@@ -33,7 +33,7 @@ export const RUNGS: (Weak & { name: string; blurb: string })[] = [
     nodes: 500,
     multipv: 8,
     temp: 900,
-    blurb: 'hangs pieces for free — the floor',
+    blurb: 'gives pieces away',
   },
   {
     name: 'Rookie',
@@ -61,7 +61,7 @@ export const RUNGS: (Weak & { name: string; blurb: string })[] = [
     nodes: 40000,
     multipv: 1,
     temp: 0,
-    blurb: 'always its best move — you need a real idea',
+    blurb: 'always plays its best move',
   },
 ]
 

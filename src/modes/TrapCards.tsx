@@ -71,7 +71,7 @@ export function TrapCards({
     const d = st.current.drill
     if (!d) return
     if (d.done()) {
-      setPrompt({ text: 'That’s the trap. It comes back this deal — get it clean.', cls: 'bad' })
+      setPrompt({ text: 'That’s the trap. It comes back later in this set.', cls: 'bad' })
       setAwaitNext(true)
       return
     }
@@ -97,21 +97,21 @@ export function TrapCards({
       force((n) => n + 1)
       if (!first) {
         // recovered after the reveal — watch the punishment land, then Next
-        setPrompt({ text: `✓ ${r.exp.san} — watch why it wins`, cls: 'bad' })
+        setPrompt({ text: `${r.exp.san}. Watch why it wins.`, cls: 'bad' })
         later(700, step)
       } else if (cmt) {
         // teaching text on screen: no timer, read at your own pace
-        setPrompt({ text: `✓ ${r.exp.san}`, cls: c.result })
+        setPrompt({ text: `${r.exp.san} is right.`, cls: c.result })
         setCoach(cmt)
         setAwaitNext(true)
       } else {
-        setPrompt({ text: `✓ ${r.exp.san}`, cls: c.result })
+        setPrompt({ text: `${r.exp.san} is right.`, cls: c.result })
         later(900, () => next(ci))
       }
     } else {
       c.result ??= 'bad'
       setPrompt({
-        text: `✗ ${r.got ? r.got.san : 'illegal'} — the punish is ${r.exp.san}. Play it to continue.`,
+        text: `${r.got ? `Not ${r.got.san}` : 'Not that'}. The answer is ${r.exp.san}. Play it to continue.`,
         cls: 'bad',
       })
       setCoach(cmt ?? '')
@@ -153,14 +153,14 @@ export function TrapCards({
     <>
       <ModeHead
         title="Trap cards"
-        sub="the junk you actually face · one punishing move each · a miss returns this deal"
+        sub="Bad openings you really meet. Find the one move that punishes each."
         onExit={onExit}
       />
       {!done && c && (
         <div className="play">
           <div>
             <div ref={wrap}>
-              <Board size={470} onReady={(api) => (cg.current = api)} onMove={onMove} />
+              <Board onReady={(api) => (cg.current = api)} onMove={onMove} />
             </div>
             <div className="boardfoot">{sanUpto(c.line, c.k)}</div>
           </div>
@@ -174,8 +174,8 @@ export function TrapCards({
               ))}
             </div>
             <div className="meta">
-              <span className="badge">Trap</span> <b>{c.line.name}</b>
-              <span>you punish as {c.line.trainAs}</span>
+              <b>{c.line.name}</b>
+              <span>You are {c.line.trainAs}.</span>
             </div>
             <div className={'feedback ' + prompt.cls}>
               <div className={'prompt ' + prompt.cls}>{prompt.text}</div>
@@ -183,7 +183,7 @@ export function TrapCards({
             </div>
             {awaitNext && (
               <button className="primary" onClick={() => next(ci)}>
-                Next →
+                Next
               </button>
             )}
           </div>
@@ -192,23 +192,22 @@ export function TrapCards({
       {done && (
         <div className="scorecard">
           <div className="scoreN">
-            {good}/{originals.length}
+            {good} of {originals.length}
           </div>
           <div className="sub">
             {good === originals.length
-              ? 'clean sweep — they walk into these, you collect'
-              : 'missed traps come back first next deal'}
+              ? 'Every one right first time.'
+              : 'The ones you missed come first next time.'}
           </div>
           <ul className="misslist">
             {originals.map((x, i) => (
               <li key={i}>
-                {x.result === 'good' ? '✓' : '✗'} {x.line.name} — move {Math.floor(x.k / 2) + 1} as{' '}
-                {x.line.trainAs}
+                <b className={x.result ?? ''}>{x.result === 'good' ? 'Right' : 'Missed'}</b> {x.line.name}, move {Math.floor(x.k / 2) + 1}
               </li>
             ))}
           </ul>
           <button className="primary" onClick={onExit}>
-            Home
+            Done
           </button>
         </div>
       )}

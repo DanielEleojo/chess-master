@@ -42,7 +42,7 @@ export function pickNext(
       return {
         ...next,
         kind: 'inactive',
-        title: `Back after ${days} days — ${next.title}`,
+        title: `Back after ${days} days: ${next.title}`,
         evidence: [`${days} days since your last session`, ...next.evidence],
       }
     }
@@ -60,8 +60,8 @@ function nextByEvidence(
     return {
       kind: 'new-games',
       mode: 'analysis',
-      title: unseen === 1 ? 'Analyze your new game' : `Analyze your ${unseen} new games`,
-      evidence: [`${unseen} synced game${unseen === 1 ? '' : 's'} you haven't reviewed — fresh mistakes coach best`],
+      title: unseen === 1 ? 'Analyse your new game' : `Analyse your ${unseen} new games`,
+      evidence: [`${unseen} synced game${unseen === 1 ? '' : 's'} you haven’t reviewed. Your newest mistakes teach the most.`],
     }
 
   // a line he keeps leaving early (016's left-book signal)
@@ -83,7 +83,7 @@ function nextByEvidence(
       focusLine: line,
       title: `Re-drill "${line}"`,
       evidence: [
-        `you left this line early in ${e.n} of ${analyses.length} analyzed games`,
+        `you left this line early in ${e.n} of ${analyses.length} analysed games`,
         `around move ${Math.floor(e.ply / 2) + 1} the line wants ${e.expected ?? 'a different move'}`,
       ],
     }
@@ -100,13 +100,13 @@ function nextByEvidence(
       title:
         ex.kind === 'branch'
           ? `Extend "${ex.line}" to cover ${ex.oppSan}`
-          : `Extend "${ex.line}" — it ends too early`,
+          : `Extend "${ex.line}", which ends too early`,
       evidence:
         ex.kind === 'branch'
           ? [
-              `opponents met move ${mv} of this line with ${ex.oppSan} in ${ex.games} analyzed games — your book has no answer`,
+              `opponents met move ${mv} of this line with ${ex.oppSan} in ${ex.games} analysed games, and your book has no answer`,
             ]
-          : [`${ex.games} analyzed games matched this line to its end and kept going`],
+          : [`${ex.games} analysed games matched this line to its end and kept going`],
       ext: ex,
     }
   }
@@ -158,7 +158,7 @@ function nextByEvidence(
     kind: 'default',
     mode: 'lines',
     title: 'Drill your repertoire',
-    evidence: ['no standout weakness in the data yet — reps build the base'],
+    evidence: ['Nothing stands out in your games yet, so build the base.'],
   }
 }
 

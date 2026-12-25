@@ -50,7 +50,7 @@ export function SkillPage({ skill, prog, lessons, cards, onOpen, onExit }: {
           )}
         </div>
       </div>
-      <h3 className="linkhead">Connected ideas</h3>
+      <h2 className="linkhead">Connected ideas</h2>
       <div className="ledger">
         {neighbours(skill.id).map(({ skill: s, why }) => (
           <button key={s.id} className="row" onClick={() => onOpen('skill/' + s.id)}>

@@ -1,28 +1,28 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
-// One top bar for every mode. Each mode used to hide its own "Home" button
-// somewhere in a sidebar or a done-screen, so the way out moved as you played.
-export function ModeHead({
-  title,
-  sub,
-  right,
-  onExit,
-}: {
+// One heading for every page: the way back, the name, and what it is.
+export function ModeHead({ title, sub, right, onExit }: {
   title: string
   sub?: ReactNode
   right?: ReactNode
   onExit: () => void
 }) {
+  useEffect(() => {
+    document.title = `${title} | Chess Master`
+    return () => void (document.title = 'Chess Master')
+  }, [title])
   return (
-    <header className="modehead">
-      <button className="back" onClick={onExit} aria-label="Back to home">
-        ←
+    <div className="modehead">
+      <button className="back" onClick={onExit} aria-label="Back">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path d="M10 2.5 4.5 8l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="1.75" />
+        </svg>
       </button>
       <div className="grow">
-        <h2>{title}</h2>
-        {sub && <div className="sub">{sub}</div>}
+        <h1>{title}</h1>
+        {sub && <p className="sub">{sub}</p>}
       </div>
       {right}
-    </header>
+    </div>
   )
 }

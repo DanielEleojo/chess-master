@@ -38,7 +38,7 @@ function OpeningBoard({ gap }: { gap: OpeningGap }) {
     later(500, () => step(0))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  return <Board size={340} onReady={(api) => (cgRef.current = api)} onMove={() => {}} />
+  return <Board onReady={(api) => (cgRef.current = api)} onMove={() => {}} />
 }
 
 export function Discover({ lines, user, onExit }: { lines: Line[]; user: string; onExit: () => void }) {
@@ -84,30 +84,21 @@ export function Discover({ lines, user, onExit }: { lines: Line[]; user: string;
     <>
       <ModeHead
         title="Openings to learn"
-        sub="real openings your games reach with no repertoire line — from every synced game, no scan needed"
+        sub="Openings your games keep reaching that your repertoire has no line for"
         onExit={onExit}
       />
       {prose && (
         <div className="coachcard">
-          <span className="coachmark" aria-hidden="true">
-            ?
-          </span>
           <p className="coachprose">{prose}</p>
         </div>
       )}
       {gaps === null ? (
-        <p className="dim">reading your synced games…</p>
+        <p className="dim">Reading your games…</p>
       ) : gaps.length === 0 ? (
-        <p className="dim">no recurring gap yet — either too few games synced, or your repertoire covers what you face</p>
+        <p className="dim">No gaps so far. Your repertoire covers what you face, or there aren’t enough games yet.</p>
       ) : (
-        <>
-          {active && active.sample.length > 0 && (
-            <div className="play">
-              <div>
-                <OpeningBoard key={`${active.color}:${active.name}`} gap={active} />
-              </div>
-            </div>
-          )}
+        <div className="play">
+          <div>{active && <OpeningBoard key={`${active.color}:${active.name}`} gap={active} />}</div>
           <div className="ledger">
             {gaps.map((g, i) => (
               <button
@@ -116,16 +107,16 @@ export function Discover({ lines, user, onExit }: { lines: Line[]; user: string;
                 onClick={() => setSel(i)}
               >
                 <span className="name">
-                  {g.name} <span className="dim">· as {COLOR_WORD[g.color]}</span>
+                  {g.name}
                 </span>
-                <span className="what">no repertoire line matches this opening</span>
+                <span className="what">You were {COLOR_WORD[g.color]}</span>
                 <span className="stat">
-                  <span className="bad">{g.games}</span> games · {g.wins}-{g.losses}-{g.draws}
+                  {g.games} games: {g.wins} won, {g.losses} lost, {g.draws} drawn
                 </span>
               </button>
             ))}
           </div>
-        </>
+        </div>
       )}
     </>
   )

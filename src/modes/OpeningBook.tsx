@@ -22,9 +22,10 @@ const keyAt = (l: Line, ply: number) => l.moves.slice(0, ply).map((m) => m.san).
 
 // One opening on one page: its lines as a tree beside a board that follows
 // along, where his own games leave it, the plan, its traps and its tactics.
-export function OpeningBook({ skill, prog, lines, traps, games, user, history, learn, cards, onDrill, onOpen, onExit }: {
+export function OpeningBook({ skill, prog, all, lines, traps, games, user, history, learn, cards, onDrill, onOpen, onExit }: {
   skill: Skill
   prog: Progress
+  all: Line[] // the whole repertoire, which is what a play link counts through
   lines: Line[] // this system's only
   traps: Line[]
   games: FullGame[]
@@ -115,7 +116,6 @@ export function OpeningBook({ skill, prog, lines, traps, games, user, history, l
         <div>
           <div ref={boardBox} className="boardbox">
             <Board
-              size={470}
               onReady={(api) => {
                 cg.current = api
                 api.set({ orientation: white ? 'white' : 'black' })
@@ -129,7 +129,7 @@ export function OpeningBook({ skill, prog, lines, traps, games, user, history, l
             <span>{at.line.name}</span>
           </div>
           <div className="booknote" aria-live="polite">
-            <h3>{move ? label(at.ply, move.san) : 'Starting position'}</h3>
+            <h2>{move ? label(at.ply, move.san) : 'Starting position'}</h2>
             {why && <p>{why[0].toUpperCase() + why.slice(1)}.</p>}
             {teach && <p className="dim">{teach}</p>}
             {!isTrap && elsewhere.length > 0 && (
@@ -146,10 +146,10 @@ export function OpeningBook({ skill, prog, lines, traps, games, user, history, l
           </p>
           <div className="acts inline">
             <button className="primary" onClick={() => onDrill()}>Drill these lines</button>
-            {!isTrap && <button onClick={() => onDrill(at.line.name)}>Start with this line</button>}
+            <button onClick={() => onOpen(isTrap ? 'play' : `play/${all.findIndex((l) => l.name === at.line.name)}`)}>Play this line</button>
             {cards > 0 && <button onClick={() => onOpen(`practice/${skill.id}`)}>Solve {cards} puzzles</button>}
           </div>
-          <h3 className="linkhead">Your lines</h3>
+          <h2 className="linkhead">Your lines</h2>
           <ul className="tree">
             {root.kids.map((k) => (
               <Branch key={k.key} from={k} here={isTrap ? '' : here} line={at.line} history={history} onShow={show} onLine={(line) => jump(() => ({ line, ply: line.moves.length }))} />
@@ -161,7 +161,7 @@ export function OpeningBook({ skill, prog, lines, traps, games, user, history, l
       {(mine.length > 0 || theirs.length > 0) && (
         <div className="briefs two">
           <section>
-            <h3>Where you leave your book</h3>
+            <h2>Where you leave your book</h2>
             {mine.length ? mine.map((e) => (
               <button key={e.node.key + e.san} className="exit" onClick={() => show(e.node)}>
                 <span>You played <b>{label(e.node.ply + 1, e.san)}</b>, your book says <b>{e.node.kids.map((k) => label(k.ply, k.move!.san)).join(' or ')}</b><small>{reached(e.node)}</small></span>
@@ -170,7 +170,7 @@ export function OpeningBook({ skill, prog, lines, traps, games, user, history, l
             )) : <p>Your games follow your lines. Nothing repeats.</p>}
           </section>
           <section>
-            <h3>Replies you have no answer for</h3>
+            <h2>Replies you have no answer for</h2>
             {theirs.length ? theirs.map((e) => (
               <button key={e.node.key + e.san} className="exit" onClick={() => show(e.node)}>
                 <span><b>{label(e.node.ply + 1, e.san)}</b><small>{reached(e.node)}</small></span>
@@ -183,15 +183,15 @@ export function OpeningBook({ skill, prog, lines, traps, games, user, history, l
 
       {learn.systems[skill.system!] && (
         <div className="briefs">
-          <section><h3>Plans</h3><p>{learn.systems[skill.system!].plans}</p></section>
-          <section><h3>Pawn breaks</h3><p>{learn.systems[skill.system!].pawnBreaks}</p></section>
-          <section><h3>Key squares</h3><p>{learn.systems[skill.system!].keySquares}</p></section>
+          <section><h2>Plans</h2><p>{learn.systems[skill.system!].plans}</p></section>
+          <section><h2>Pawn breaks</h2><p>{learn.systems[skill.system!].pawnBreaks}</p></section>
+          <section><h2>Key squares</h2><p>{learn.systems[skill.system!].keySquares}</p></section>
         </div>
       )}
 
       {tricks.length > 0 && (
         <>
-          <h3 className="linkhead">Traps in this opening</h3>
+          <h2 className="linkhead">Traps in this opening</h2>
           <div className="ledger">
             {tricks.map((t) => (
               <button
@@ -208,7 +208,7 @@ export function OpeningBook({ skill, prog, lines, traps, games, user, history, l
         </>
       )}
 
-      <h3 className="linkhead">Connected ideas</h3>
+      <h2 className="linkhead">Connected ideas</h2>
       <div className="ledger">
         {neighbours(skill.id).map(({ skill: s, why }) => (
           <button key={s.id} className="row" onClick={() => onOpen('skill/' + s.id)}>

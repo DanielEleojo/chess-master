@@ -36,11 +36,9 @@ export function syncBoard(
 }
 
 export function Board({
-  size,
   onReady,
   onMove,
 }: {
-  size: number
   onReady: (api: Api) => void
   onMove: (from: string, to: string) => void
 }) {
@@ -68,6 +66,5 @@ export function Board({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // `size` is a ceiling, not a fixed width — below it the board shrinks to fit
-  return <div ref={el} style={{ width: '100%', maxWidth: size, aspectRatio: '1' }} />
+  return <div ref={el} className="board" />
 }

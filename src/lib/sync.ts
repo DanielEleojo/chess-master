@@ -54,7 +54,7 @@ export function describeGame(g: Game, user: string): string {
   const me = meWhite ? g.white : g.black
   const opp = meWhite ? g.black : g.white
   const verb = me.result === 'win' ? 'won' : DRAWS.has(me.result) ? 'drew' : 'lost'
-  return `You ${verb} vs ${opp.username} · ${g.time_class}`
+  return `You ${verb} vs ${opp.username}, ${g.time_class}`
 }
 
 // data/sync-state.json — unseen uuids for the future analysis mode (016)

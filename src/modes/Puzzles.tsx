@@ -116,10 +116,10 @@ export function Puzzles({
     const c = cards[idx]
     st.current.drill = null
     if (c.result === 'good') {
-      setPrompt({ text: '✓ solved', cls: 'good' })
+      setPrompt({ text: 'Solved.', cls: 'good' })
       later(800, () => next(idx))
     } else {
-      setPrompt({ text: 'That’s it — the card comes back this deal.', cls: 'bad' })
+      setPrompt({ text: 'That’s it. This one comes back later in the set.', cls: 'bad' })
       setAwaitNext(true)
     }
   }
@@ -132,7 +132,7 @@ export function Puzzles({
     if (!r.ok) {
       c.result = 'bad' // any miss in a multi-move card sinks the whole card
       setPrompt({
-        text: `✗ ${r.got ? r.got.san : 'illegal'} — it's ${r.exp.san}. Play it to continue.`,
+        text: `${r.got ? `Not ${r.got.san}` : 'Not that'}. The move is ${r.exp.san}. Play it to continue.`,
         cls: 'bad',
       })
       setCoach(c.why)
@@ -150,14 +150,14 @@ export function Puzzles({
     force((n) => n + 1)
     if (d.done()) return solved(ci)
     // multi-move card: the opponent answers, then he has to find the follow-up
-    setPrompt({ text: `✓ ${r.exp.san}`, cls: c.result })
+    setPrompt({ text: `${r.exp.san} is right.`, cls: c.result })
     later(600, () => {
       const opp = d.autoMoves()
       const last = opp[opp.length - 1]
       st.current.lm = last ? [last.from, last.to] : st.current.lm
       syncBoard(cg.current!, d.chess, d.uc, !d.done(), st.current.lm)
       if (d.done()) solved(ci)
-      else setPrompt({ text: `${last?.san ?? ''} — and now?`, cls: '' })
+      else setPrompt({ text: `They played ${last?.san ?? ''}. What now?`, cls: '' })
     })
   }
 
@@ -194,10 +194,9 @@ export function Puzzles({
       <>
         <ModeHead title="Tactics" onExit={onExit} />
         <div className="scorecard">
-          <h2>No cards yet</h2>
+          <h2>No puzzles yet</h2>
           <div className="sub">
-            Run <code>python3 scripts/build-puzzles.py</code> to build the deck, or analyze a game
-            to get your own mistakes dealt back.
+            Analyse one of your games and your own mistakes turn up here to solve.
           </div>
         </div>
       </>
@@ -215,15 +214,16 @@ export function Puzzles({
           skill
             ? skill.blurb
             : ownOnly
-            ? 'your own flagged positions — the move you missed, second chance'
-            : 'your mistakes and your openings’ tactics · miss = see the shot, it returns this deal'
+            ? 'Positions from your own games. Find the move you missed.'
+            : 'Your own mistakes first, then puzzles from your openings.'
         }
         onExit={onExit}
         right={
           !ownOnly && !skill && (
-            <span className="badge gold">
-              {floor}+ · {strong}/{DEALS_TO_CLIMB}
-            </span>
+            <p className="level">
+              Level <b>{floor}+</b>
+              <small>{strong} of {DEALS_TO_CLIMB} strong sets to go up</small>
+            </p>
           )
         }
       />
@@ -231,7 +231,7 @@ export function Puzzles({
         <div className="play">
           <div>
             <div ref={wrap}>
-              <Board size={470} onReady={(api) => (cg.current = api)} onMove={onMove} />
+              <Board onReady={(api) => (cg.current = api)} onMove={onMove} />
             </div>
             <div className="boardfoot">{c.line.trainAs} to play</div>
           </div>
@@ -245,9 +245,7 @@ export function Puzzles({
               ))}
             </div>
             <div className="meta">
-              {/* his own flagged positions get the annotator's red, not brass —
-                  brass is for what he earned, and this card came from a miss */}
-              <span className={'badge' + (c.own ? ' bad' : '')}>{c.label}</span>
+              <b>{c.label}</b>
               <span>{c.sub}</span>
             </div>
             <div className={'feedback ' + prompt.cls}>
@@ -265,17 +263,17 @@ export function Puzzles({
       {done && (
         <div className="scorecard">
           <div className="scoreN">
-            {good}/{originals.length}
+            {good} of {originals.length}
           </div>
           <div className="sub">
             {good === originals.length
-              ? 'clean deal — that’s the pattern sticking'
-              : 'missed cards come back first next deal'}
+              ? 'Every one right first time.'
+              : 'The ones you missed come first next time.'}
           </div>
           <ul className="misslist">
             {originals.map((x, i) => (
               <li key={i}>
-                {x.result === 'good' ? '✓' : '✗'} {x.label} — {x.sub}
+                <b className={x.result ?? ''}>{x.result === 'good' ? 'Right' : 'Missed'}</b> {x.label}, {x.sub}
               </li>
             ))}
           </ul>

@@ -6,7 +6,7 @@ export interface Stat {
 }
 
 export interface SessionLog {
-  mode: 'lines' | 'traps' | 'puzzles' | 'lesson' | 'playout'
+  mode: 'lines' | 'traps' | 'puzzles' | 'lesson' | 'playout' | 'playline'
   at: string
   lines?: number
   moves?: number

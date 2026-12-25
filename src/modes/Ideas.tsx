@@ -45,9 +45,16 @@ export function Ideas({ states, next, games, onOpen }: {
             </section>
           ))}
         </div>
-        <button className="yours" onClick={() => onOpen('games')}>
-          <b>Your games</b>, {games}
-        </button>
+        <div className="doors">
+          <button onClick={() => onOpen('play')}>
+            <b>Play a line</b>
+            <span>Take an opening into a real game against the computer</span>
+          </button>
+          <button onClick={() => onOpen('games')}>
+            <b>Your games</b>
+            <span>{games[0].toUpperCase() + games.slice(1)}</span>
+          </button>
+        </div>
       </div>
     </nav>
   )
